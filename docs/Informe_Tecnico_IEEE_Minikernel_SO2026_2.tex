@@ -104,24 +104,23 @@
   {\LARGE\bfseries Dise\~no, Especificaci\'on Formal y Simulaci\'on Interactiva de un Sistema Operativo con Arquitectura Microkernel (Minikernel) Orientado a Paso de Mensajes IPC\par}
   \vspace{10pt}
   {\normalsize
-    \textbf{Arquitectura Core \& IPC}$^{1}$,
-    \textbf{Ingenier\'ia de Procesos y Memoria}$^{2}$,
-    \textbf{Ingenier\'ia de Almacenamiento y E/S}$^{3}$,\\
-    \textbf{Oficial\'ia de Seguridad y Auditor\'ia ACL}$^{4}$,
-    \textbf{Integraci\'on Frontend UX y Aseguramiento QA}$^{5}$\\[4pt]
+    \textbf{Brayan Estiven Aguirre Aristizabal} (20231020156),\;
+    \textbf{Juan David Cardozo Trujillo} (20231020155),\\
+    \textbf{Josep Emanuel Leon Joya} (20231020160),\;
+    \textbf{Sara Sofia Castro Quiroga} (20231020212)\\[4pt]
+    \textit{Docente: Gerals Breek Fuenmayor Rivadeneira -- Asignatura: Sistemas Operativos (Evaluaci\'on Pr\'actica 30\%)}\\
     \textit{Facultad de Ingenier\'ia, Proyecto Curricular de Ingenier\'ia de Sistemas}\\
-    \textit{Universidad Distrital Francisco Jos\'e de Caldas, Bogot\'a D.C., Colombia (2026-II)}\\
-    \texttt{\{core.ipc, proc.mem, storage.io, sec.acl, qa.ux\}@udistrital.edu.co}
+    \textit{Universidad Distrital Francisco Jos\'e de Caldas, Bogot\'a D.C., Colombia (2026)}
   }
 \end{center}
 \vspace{6pt}
 
 \begin{quote}
 \small
-\textbf{\textit{Abstract}---This technical paper presents the formal software engineering specification, architectural design, and real-time interactive Web simulation of a pedagogical Operating System built strictly upon a Microkernel (Minikernel) architecture. Unlike monolithic kernels where scheduling, memory management, file systems, device drivers, and access control share a single privileged address space, the proposed Minikernel isolates the privileged ring (\texttt{Ring 0}) to three strictly bounded primitives: (1) the central system clock and basic preemption timer, (2) the asynchronous and synchronous Inter-Process Communication (\texttt{IPCBus}) message router, and (3) low-level hardware interrupt dispatching (\texttt{InterruptController}) with explicit context-switch overhead accounting ($T_{cs}$). Five autonomous user-space servers (\texttt{Ring 3}) execute all high-level operating system policies exclusively through immutable \texttt{IPCMessage} envelopes: Process Management (Round Robin, Preemptive Priority, SJF/SRTF, Counting Semaphores, and Dijkstra's Banker's Algorithm), Physical Memory Management (Fixed and Dynamic Variable Partitioning with First-Fit, Best-Fit, and Worst-Fit allocation plus internal/external fragmentation metrics), Hierarchical File System Management (dual FAT table and POSIX i-node allocation), Peripheral I/O and Networking (FCFS, SSTF, SCAN, and C-SCAN disk arm scheduling, asynchronous DMA channels, and TCP/UDP simulated sockets), and Security/Access Control (Root, Standard, and Guest profiles, dynamic ACL matrices, and FNV-1a cryptographic hash-chained audit logs). Cross-verification proves 100\% consistency across 30 functional requirements, 12 non-functional requirements, 10 formal use cases, 10 UML activity diagrams, the UML class model, and the ES6 modular implementation.}
+\textbf{\textit{Abstract}---This technical paper documents the architectural specification, object-oriented modeling, and interactive web simulation of an educational Operating System structured around a Microkernel (Minikernel) design. Rather than placing scheduling, memory management, file systems, device drivers, and access control inside a single privileged address space, the \texttt{Kernel} restricts itself to master clock stepping with explicit context-switch overhead ($T_{cs}$), prioritized interrupt vectoring (\texttt{InterruptController}), and an immutable message-passing bus (\texttt{IPCBus} / \texttt{IPCMessage}). Five user-space servers (\texttt{ProcessManager}, \texttt{MemoryManager}, \texttt{FileManager}, \texttt{DeviceDriver}, and \texttt{SecurityController}) communicate exclusively via \texttt{Kernel.sendIPC()}, alongside a dedicated \texttt{UI\_MONITOR} endpoint for read-only telemetry. This final report reconciles the conceptual baseline from the First Delivery (\texttt{PRIMERA\_ENTREGA\_SO}, originally scoped at 41 functional requirements, 14 non-functional requirements, and 12 use cases) with the live ES6 codebase, the relational schema (\texttt{ModeloER/minikernel\_esquema.dbml}), and the automated verification suite (\texttt{tests/verify\_minikernel.js}), which passes across 74 dispatched IPC messages, 4 chained audit entries, and 100 verified DOM identifiers.}
 
 \vspace{4pt}
-\textbf{\textit{Index Terms}---Microkernel Architecture, Inter-Process Communication (IPC), CPU Scheduling, Banker's Algorithm, Dynamic Memory Partitioning, File Allocation Table (FAT), I-nodes, Disk Arm Scheduling, Direct Memory Access (DMA), Access Control List (ACL).}
+\textbf{\textit{Index Terms}---Microkernel Architecture, Inter-Process Communication (IPC), CPU Scheduling, Banker's Algorithm, Dynamic Memory Partitioning, File Allocation Table (FAT), I-nodes, Disk Arm Scheduling, Direct Memory Access (DMA), Access Control List (ACL), CRC-32, fsck.}
 \end{quote}
 \vspace{8pt}
 \hrule
@@ -134,13 +133,15 @@
 % ============================================================================
 \section{Introducci\'on y Fundamentos de la Arquitectura Minikernel}
 
-El dise\~no cl\'asico de sistemas operativos ha estado hist\'oricamente dividido entre n\'ucleos monol\'iticos y arquitecturas basadas en microkernel (tambi\'en denominadas \textit{Minikernel} en entornos acad\'emicos y de alta confiabilidad) \cite{tanenbaum2015, silberschatz2018}. En un sistema monol\'itico, subsistemas complejos como el sistema de archivos, los controladores de dispositivos, el asignador de memoria f\'isica y el validador de permisos se ejecutan dentro del mismo espacio de direcciones en modo privilegiado (\texttt{Ring 0}). En consecuencia, una falla de puntero o corrupci\'on de estado en un controlador de perif\'ericos compromete la totalidad del sistema operativo, provocando un fallo catastr\'ofico (\textit{Kernel Panic}).
+Cuando un controlador de disco intenta transferir por DMA hacia la direcci\'on f\'isica de un proceso inexistente (por ejemplo, el PID \texttt{4242} en una prueba de inyecci\'on de fallas), el sistema operativo revela de inmediato si su arquitectura es modular o solo un monolito encubierto. En esta implementaci\'on, \texttt{DeviceDriver} no puede consultar directamente la tabla de particiones de \texttt{MemoryManager} ni escribir en la bit\'acora de \texttt{SecurityController}: debe enviar \texttt{MEM\_QUERY\_REGION} a trav\'es de \texttt{Kernel.sendIPC()}, recibir \texttt{null}, abortar con \texttt{DMA\_MEM\_FAULT}, disparar la interrupci\'on \texttt{IRQ\_DMA\_FAULT} hacia \texttt{InterruptController} y dejar que la ISR notifique a \texttt{SECURITY\_SERVER} mediante \texttt{SEC\_REPORT\_DMA\_FAULT}.
 
-En contraste, el presente proyecto implementa rigurosamente el paradigma \textbf{Minikernel} propuesto para el curso de Sistemas Operativos 2026-II de la Universidad Distrital Francisco Jos\'e de Caldas. Bajo esta filosof\'ia arquitect\'onica, el n\'ucleo privilegiado (\texttt{Kernel}) se reduce a su m\'inima expresi\'on funcional (Principio de M\'inimo Privilegio de Liedtke \cite{liedtke1995}), conservando \'unicamente tres responsabilidades en \texttt{Ring 0}:
+Ese aislamiento result\'o decisivo durante la integraci\'on de ramas paralelas del proyecto (\texttt{sofia} y \texttt{main}, commit \texttt{4217697}). Mientras un frente ampliaba \texttt{FileManager} con inodos, permisos \texttt{rwx} y verificaci\'on \texttt{fsck()}, otro incorporaba en \texttt{DeviceDriver} direccionamiento biyectivo LBA/CHS, sumas \texttt{crc32} por sector y sockets con fragmentaci\'on por \texttt{MTU}, y un tercero migraba la interfaz web a un tema oscuro basado en GNOME/Libadwaita (\texttt{styles/main.css}). Siguiendo el principio de m\'inimo privilegio de Liedtke \cite{liedtke1995} y la separaci\'on entre mecanismo y pol\'itica de Tanenbaum y Bos \cite{tanenbaum2015}, cada frontera se negoci\'o mediante contratos expl\'icitos sobre \texttt{IPCBus}: \texttt{FileManager} adapt\'o sus operaciones al protocolo \texttt{logicalBlock}/\texttt{blockSizeBytes}/\texttt{byteCount}/\texttt{data}, y \texttt{MemoryManager} pas\'o a emitir reportes \texttt{IPC\_MEM\_STATUS\_REPORT} hacia \texttt{UI\_MONITOR}.
+
+Por ejecutarse en un \'unico hilo de JavaScript ES6 en el navegador, el proyecto asume concesiones concretas: \texttt{Kernel.sendIPC()} despacha de forma s\'incrona dentro del turno de evento y la inmutabilidad de \texttt{SecurityAuditLog} o \texttt{FragmentationReport} descansa en \texttt{Object.freeze()} antes que en una MMU f\'isica. Dentro de ese marco, el n\'ucleo (\texttt{Kernel}) conserva \'unicamente tres primitivas:
 \begin{enumerate}[leftmargin=*,nosep]
-  \item \textbf{Sincronizaci\'on de Reloj Maestro (\texttt{SystemClock}):} Generaci\'on determinista de pulsos de reloj (\textit{ticks}), control de frecuencia ($\text{Hz}$) y medici\'on exacta de sobrecarga por cambio de contexto ($T_{cs}$).
-  \item \textbf{Enrutamiento de Paso de Mensajes (\texttt{IPCBus}):} Transporte inmutable, s\'incrono y as\'incrono de sobres \texttt{IPCMessage} entre procesos de usuario y los cinco servidores del sistema sin memoria compartida global.
-  \item \textbf{Despacho de Interrupciones (\texttt{InterruptController}):} Vectorizaci\'on priorizada de interrupciones de hardware (\texttt{IRQ\_TIMER}, \texttt{IRQ\_DISK\_IO}, \texttt{IRQ\_DMA\_DONE}, \texttt{IRQ\_NET\_RX}) y trampas de software (\texttt{TRAP\_SYSCALL}, \texttt{TRAP\_SECURITY\_VIOLATION}).
+  \item \textbf{Reloj Maestro y Traza de CPU (\texttt{SystemClock}):} Generaci\'on determinista de pulsos (\textit{ticks}), medici\'on de sobrecarga por cambio de contexto ($T_{cs}$) y registro de \texttt{cpuTimeline} (ventana de 400 ticks para el diagrama de Gantt).
+  \item \textbf{Enrutamiento de Paso de Mensajes (\texttt{IPCBus}):} Transporte de sobres \texttt{IPCMessage} entre servidores de usuario y el endpoint \texttt{UI\_MONITOR} sin memoria compartida global.
+  \item \textbf{Despacho de Interrupciones (\texttt{InterruptController}):} Vectorizaci\'on priorizada de interrupciones (\texttt{IRQ\_DMA\_DONE}, \texttt{IRQ\_DMA\_FAULT}, \texttt{IRQ\_NET\_RX}, \texttt{IRQ\_NET\_TX\_READY}, \texttt{IRQ\_DISK\_ERROR}) y trampas de software (\texttt{TRAP\_SIGSEGV}).
 \end{enumerate}
 
 \begin{figure}[!htb]
@@ -1082,26 +1083,56 @@ Para satisfacer la Secci\'on 3.6 de la gu\'ia del proyecto, el m\'odulo \texttt{
 \end{tabularx}
 \end{table*}
 
-\section{Verificaci\'on Cruzada y Auditor\'ia ``Cero Fallas de Kernel''}
+\section{Verificaci\'on Cruzada y Resultados de Prueba}
 
-Atendiendo la exigencia de la Secci\'on 4 de la gu\'ia acad\'emica (\textit{``Cero Fallas de Kernel: la consistencia entre los diagramas y la l\'ogica descrita tendr\'a el mayor peso en la calificaci\'on''}), se ejecut\'o una suite automatizada de verificaci\'on (\texttt{tests/verify\_minikernel.js}) que valida el acoplamiento exacto entre la especificaci\'on documental, los diagramas UML y el c\'odigo ejecutable. La Tabla \ref{tab:trazabilidad} resume la matriz de trazabilidad completa y los resultados de verificaci\'on.
+La suite automatizada \texttt{tests/verify\_minikernel.js} valida la correspondencia entre los diagramas, los requerimientos y el c\'odigo fuente ES6 tras la \'ultima integraci\'on. La Tabla \ref{tab:trazabilidad} resume la matriz de trazabilidad del sistema.
 
-Los resultados emp\'iricos de la suite de pruebas (\texttt{node tests/verify\_minikernel.js}) comprobaron:
+La ejecuci\'on de \texttt{node tests/verify\_minikernel.js} comprob\'o los siguientes resultados observados:
 \begin{itemize}[leftmargin=*,nosep]
-  \item \textbf{Aislamiento Microkernel:} $26$ mensajes IPC despachados sin acceso cruzado de memoria entre los 5 servidores.
-  \item \textbf{Integridad de Auditor\'ia ACL:} $100\%$ de validez en la cadena hash FNV-1a ante intentos denegados del perfil \texttt{Guest}.
-  \item \textbf{Sincronizaci\'on DOM $\leftrightarrow$ Controlador:} $101/101$ identificadores interactivos verificados sin referencias hu\'erfanas.
+  \item \textbf{Aislamiento Microkernel y Tr\'afico IPC:} $74$ mensajes IPC despachados sin acoplamiento directo entre los cinco servidores (incluyendo \texttt{MEM\_QUERY\_REGION}, \texttt{IPC\_MEM\_STATUS\_REPORT}, \texttt{EXEC\_DISK\_BATCH} y \texttt{SYS\_NET\_SEND}).
+  \item \textbf{Integridad de Disco, DMA y Red:} Conversi\'on biyectiva \texttt{LBA} $\leftrightarrow$ \texttt{CHS}, distancias de cabezal verificadas (\texttt{FCFS}: $276$, \texttt{SSTF}: $162$, \texttt{SCAN}: $314$, \texttt{C-SCAN}: $382$), validaci\'on \texttt{crc32} en escritura DMA, detecci\'on de \texttt{DMA\_MEM\_FAULT}, fragmentaci\'on y reensamblaje por \texttt{MTU}, y rechazos \texttt{-EINVAL} / \texttt{-ECONNREFUSED}.
+  \item \textbf{Auditor\'ia ACL y DOM:} $4$ registros inmutables en \texttt{SecurityAuditLog} con cadena hash encadenada y $100$ identificadores DOM verificados en \texttt{index.html} y \texttt{AppController.js}.
 \end{itemize}
 
 % ============================================================================
-% SECCION VIII: CONCLUSIONES Y REFERENCIAS IEEE
+% SECCION VIII: CONGRUENCIA Y ANALISIS DE DIFERENCIAS VS. PRIMERA ENTREGA
 % ============================================================================
-\section{Conclusiones}
+\section{Congruencia y An\'alisis de Diferencias frente a la Primera Entrega}
+
+El proyecto parti\'o de la l\'inea base definida en el avance inicial (\texttt{PRIMERA\_ENTREGA\_SO}) y en el esquema relacional (\texttt{ModeloER/minikernel\_esquema.dbml}). Si bien la arquitectura mandatoria de microkernel con cinco servidores desacoplados se conserv\'o intacta hasta el repositorio final (\texttt{src/}), la implementaci\'on en JavaScript ES6 y la verificaci\'on cruzada exigida por la gu\'ia introdujeron ajustes concretos en granularidad de requerimientos, nomenclatura de clases, validaciones de bajo nivel y persistencia. La Tabla \ref{tab:diferencias_entrega1} sintetiza estas diferencias.
+
+\begin{table*}[!t]
+\caption{Comparaci\'on T\'ecnica entre la Primera Entrega (\texttt{PRIMERA\_ENTREGA\_SO}), \texttt{ModeloER} y el Repositorio Final (\texttt{src/})}
+\label{tab:diferencias_entrega1}
+\centering
+\scriptsize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{L{2.3cm} L{4.2cm} L{4.4cm} Y}
+\toprule
+\textbf{Dimensi\'on} & \textbf{Primera Entrega y ModeloER} & \textbf{Repositorio Final (\texttt{src/}, \texttt{tests/})} & \textbf{Justificaci\'on T\'ecnica} \\
+\midrule
+\textbf{Requerimientos y Casos de Uso} & 41 RF (\texttt{RF-01}..\texttt{RF-41}), 14 RNF (\texttt{RNF-01}..\texttt{RNF-14}) y 12 CU (\texttt{CU-01}..\texttt{CU-12}). & 30 RF (\texttt{RF-01}..\texttt{RF-30}), 12 RNF (\texttt{RNF-01}..\texttt{RNF-12}) y 10 CU (\texttt{CU-01}..\texttt{CU-10}). & Consolidaci\'on de operaciones at\'omicas (CRUD de archivos y algoritmos de CPU) para sostener trazabilidad 1:1 con \texttt{tests/verify\_minikernel.js} sin p\'erdida de cobertura. \\
+\textbf{Nomenclatura de Clases} & \texttt{ProcessServer}, \texttt{MemoryServer}, \texttt{FileServer}, \texttt{IOServer}, \texttt{Scheduler} junto a \texttt{Kernel}, \texttt{User}, \texttt{AuditEvent}. & \texttt{Kernel}, \texttt{SystemClock}, \texttt{InterruptController}, \texttt{IPCBus}, \texttt{ProcessManager}, \texttt{MemoryManager}, \texttt{FileManager}, \texttt{DeviceDriver}, \texttt{SecurityController}. & Separaci\'on entre nombres de endpoints IPC (\texttt{PROCESS\_SERVER}, \texttt{UI\_MONITOR}, etc.) y clases ES6 alineadas con los nombres exigidos en la Secci\'on 3 de la gu\'ia. \\
+\textbf{N\'ucleo y Planificaci\'on} & \texttt{Scheduler} modelado junto a \texttt{Kernel}; m\'etricas b\'asicas de CPU y cambio de contexto. & Pol\'itica encapsulada en \texttt{ProcessManager}; \texttt{Kernel} retiene solo \texttt{SystemClock}, \texttt{InterruptController}, $T_{cs}\in[0,10]$ y \texttt{cpuTimeline} (400 ticks). & En el avance inicial la frontera entre mecanismo y pol\'itica era ambigua; mover la selecci\'on de \texttt{PID} a \texttt{ProcessManager} elimina acoplamiento en el n\'ucleo. \\
+\textbf{Memoria y Protecci\'on DMA} & Particiones est\'aticas y din\'amicas (\texttt{First/Best/Worst-Fit}) con c\'alculo de fragmentaci\'on. & Agrega \texttt{ERR\_SCHEME\_CHANGE\_BLOCKED}, invariantes \texttt{verifyInvariants()}, consulta \texttt{MEM\_QUERY\_REGION} y reporte \texttt{IPC\_MEM\_STATUS\_REPORT}. & Sin \texttt{MEM\_QUERY\_REGION}, \texttt{DeviceDriver} habr\'ia tenido que leer particiones de \texttt{MemoryManager} por referencia directa, violando \texttt{RNF-01}. \\
+\textbf{Archivos, Disco y Red} & \texttt{FSNode}, \texttt{FAT}/Inodos, geometr\'ia b\'asica, \texttt{FCFS/SSTF/SCAN/C-SCAN}, DMA y sockets simples. & Agrega \texttt{lbaToCHS()}/\texttt{chsToLBA()}, \texttt{crc32} por sector y fragmento, \texttt{fsck()}, fragmentaci\'on por \texttt{mtuBytes} y c\'odigos \texttt{-EINVAL}/\texttt{-ECONNREFUSED}. & Tras integrar las ramas \texttt{sofia} y \texttt{main} (commit \texttt{4217697}), se requiri\'o contrato \texttt{logicalBlock}/\texttt{blockSizeBytes} e integridad de bloques ante cambios de geometr\'ia. \\
+\textbf{Seguridad y Auditor\'ia} & Entidad \texttt{User} con \texttt{passwordHash}, \texttt{salt}, \texttt{intentosFallidos}, \texttt{bloqueadoHasta} y \texttt{lockUser()}. & \texttt{UserAccount} con \texttt{uid}, \texttt{homeDir} y \texttt{memoryQuotaKB}; \texttt{SecurityAuditLog} con \texttt{Object.freeze()} y hash FNV-1a encadenado (\texttt{prevHash} $\rightarrow$ \texttt{hash}). & Se prioriz\'o la mediaci\'on pre-despacho en \texttt{IPCBus} (\emph{Reference Monitor}), cuotas de RAM e inmutabilidad forense sobre el bloqueo temporal por intentos fallidos en entorno local. \\
+\textbf{Persistencia y Escenarios} & Tablas SQLite (\texttt{ModeloER/minikernel\_esquema.dbml}): \texttt{Scenario}, \texttt{ScenarioProcess}, \texttt{SimulationConfig}, \texttt{sesion}, \texttt{mensaje\_ipc}. & Persistencia h\'ibrida en \texttt{PersistenceStore.js}: \texttt{LocalStorage} (estado ligero) e \texttt{IndexedDB} (\texttt{UDMinikernelDB\_2026} v2). & Ejecutar SQLite completo en cliente agregaba sobrecarga sin servidor externo; el modelo relacional queda como dise\~no conceptual y los escenarios se cargan desde UI y pruebas. \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+La consolidaci\'on de 41 a 30 requerimientos funcionales y de 12 a 10 casos de uso no suprimi\'o capacidades funcionales previstas en la Primera Entrega, salvo el bloqueo temporal de cuenta (\texttt{lockUser()}) y las tablas de escenarios predefinidos en SQLite. Por el contrario, el paso a c\'odigo ejecutable incorpor\'o controles de integridad que no figuraban en el planteamiento inicial (\texttt{verifyInvariants()}, \texttt{fsck()}, \texttt{crc32} y detecci\'on de \texttt{DMA\_MEM\_FAULT}).
+
+% ============================================================================
+% SECCION IX: CONCLUSIONES Y COMPROMISOS DE DISEÑO
+% ============================================================================
+\section{Conclusiones y Compromisos de Dise\~no}
 
 \begin{enumerate}[leftmargin=*,nosep]
-  \item Se dise\~n\'o e implement\'o satisfactoriamente un Sistema Operativo pedag\'ogico bajo una arquitectura \textbf{Microkernel (Minikernel)} estricta, demostrando que la reducci\'on del n\'ucleo en \texttt{Ring 0} a las primitivas de reloj, interrupciones y paso de mensajes \texttt{IPCBus} elimina los puntos \'unicos de falla propios de los sistemas monol\'iticos.
-  \item La modelaci\'on expl\'icita de la sobrecarga de cambio de contexto ($T_{cs}$), junto con los algoritmos de planificaci\'on expropiativa (\texttt{RR}, \texttt{Prioridades}, \texttt{SRTF}), el Algoritmo del Banquero de Dijkstra y los esquemas de particionamiento de memoria (\texttt{First-Fit}, \texttt{Best-Fit}, \texttt{Worst-Fit}), permite analizar cuantitativamente los compromisos entre tiempo de respuesta, utilizaci\'on de CPU y fragmentaci\'on interna/externa.
-  \item La integraci\'on del sistema de archivos jer\'arquico dual (\texttt{FAT} e \texttt{I-nodos}) con el planificador de brazo de disco (\texttt{FCFS}, \texttt{SSTF}, \texttt{SCAN}, \texttt{C-SCAN}), el controlador \texttt{DMA} y la matriz de control de acceso \texttt{ACL} con auditor\'ia encadenada demuestra una trazabilidad del $100\%$ (\textit{Cero Fallas de Kernel}) entre la ingenier\'ia de requerimientos, los 10 diagramas de actividad UML, el modelo de clases y la simulaci\'on web interactiva.
+  \item El aislamiento estricto sobre \texttt{IPCBus} permiti\'o integrar cambios profundos en tres subsistemas (\texttt{FileManager}, \texttt{DeviceDriver} y \texttt{MemoryManager}) sin introducir dependencias directas entre servidores. El costo operativo es mantener contratos expl\'icitos (\texttt{MEM\_QUERY\_REGION}, \texttt{IPC\_MEM\_STATUS\_REPORT}, \texttt{logicalBlock}/\texttt{blockSizeBytes}), pero toda violaci\'on queda trazada en el bus en lugar de ocultarse detr\'as de referencias compartidas.
+  \item Varias invariantes de consistencia se resolvieron bloqueando transiciones antes que ocult\'andolas: \texttt{MemoryManager} rechaza cambiar de esquema con \texttt{ERR\_SCHEME\_CHANGE\_BLOCKED} si hay procesos activos, \texttt{DeviceDriver} descarta \texttt{sectorTable} cuando cambia la geometr\'ia del disco y \texttt{FileManager} impide montar un snapshot si \texttt{fsck()} detecta corrupci\'on.
+  \item Persisten compromisos propios de una simulaci\'on web en JavaScript de un solo hilo y de la transici\'on desde la Primera Entrega: \texttt{Kernel.sendIPC()} es s\'incrono dentro del ciclo de reloj, \texttt{UserAccount} omite el bloqueo temporal por intentos fallidos (\texttt{lockUser()}) y la persistencia de sectores pesados en \texttt{IndexedDB} (\texttt{PersistenceStore}) sustituye al motor SQLite planteado inicialmente en \texttt{ModeloER/}.
 \end{enumerate}
 
 \begin{thebibliography}{9}

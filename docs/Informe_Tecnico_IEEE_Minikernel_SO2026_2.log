@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.10.20)  6 NOV 2026 21:12
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.11.23)  2 DEC 2026 16:37
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -802,10 +802,10 @@ File: l3backend-pdftex.def 2026-02-18 L3 backend support: PDF output (pdfTeX)
 \l__color_backend_stack_int=\count345
 )
 (./Informe_Tecnico_IEEE_Minikernel_SO2026_2.aux
-LaTeX Info: Redefining \. on input line 10.
-LaTeX Info: Redefining \% on input line 10.
+LaTeX Info: Redefining \. on input line 9.
+LaTeX Info: Redefining \% on input line 9.
 Package babel Info: 'spanish' activates 'spanish' shorthands.
-(babel)             Reported on input line 10.
+(babel)             Reported on input line 9.
 )
 \openout1 = `Informe_Tecnico_IEEE_Minikernel_SO2026_2.aux'.
 
@@ -897,75 +897,118 @@ Package hyperref Info: Link coloring ON on input line 96.
 \openout4 = `Informe_Tecnico_IEEE_Minikernel_SO2026_2.out'.
 
 LaTeX Font Info:    Trying to load font information for OT1+ztmcm on input line
- 130.
+ 129.
 
 (/usr/share/texlive/texmf-dist/tex/latex/psnfss/ot1ztmcm.fd
 File: ot1ztmcm.fd 2000/01/03 Fontinst v1.801 font definitions for OT1/ztmcm.
 )
 LaTeX Font Info:    Trying to load font information for OML+ztmcm on input line
- 130.
+ 129.
 
 (/usr/share/texlive/texmf-dist/tex/latex/psnfss/omlztmcm.fd
 File: omlztmcm.fd 2000/01/03 Fontinst v1.801 font definitions for OML/ztmcm.
 )
 LaTeX Font Info:    Trying to load font information for OMS+ztmcm on input line
- 130.
+ 129.
 
 (/usr/share/texlive/texmf-dist/tex/latex/psnfss/omsztmcm.fd
 File: omsztmcm.fd 2000/01/03 Fontinst v1.801 font definitions for OMS/ztmcm.
 )
 LaTeX Font Info:    Trying to load font information for OMX+ztmcm on input line
- 130.
+ 129.
 
 (/usr/share/texlive/texmf-dist/tex/latex/psnfss/omxztmcm.fd
 File: omxztmcm.fd 2000/01/03 Fontinst v1.801 font definitions for OMX/ztmcm.
 )
 LaTeX Font Info:    Trying to load font information for OT1+ptm on input line 1
-30.
+29.
 
 (/usr/share/texlive/texmf-dist/tex/latex/psnfss/ot1ptm.fd
 File: ot1ptm.fd 2001/06/04 font definitions for OT1/ptm.
 )
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <10> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 130.
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 129.
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <7.4> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 130.
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 129.
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <6> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 130.
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 129.
 LaTeX Font Info:    Font shape `T1/cmtt/bx/n' in size <9> not available
-(Font)              Font shape `T1/cmtt/m/n' tried instead on input line 130.
+(Font)              Font shape `T1/cmtt/m/n' tried instead on input line 129.
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <9> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 130.
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 129.
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <7> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 130.
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 129.
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <5> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 130.
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 129.
+
+Underfull \hbox (badness 1117) in paragraph at lines 129--129
+\T1/ptm/b/n/9 cing sche-du-ling, me-mory ma-na-ge-ment, fi-le sys-tems, de-vi-c
+e dri-vers, and ac-cess con-trol in-si-de a sin-gle pri-vi-le-ged ad-
+ []
+
+
+Underfull \hbox (badness 2205) in paragraph at lines 138--139
+[]\T1/ptm/m/n/10 Ese ais-la-mien-to re-sul-tó de-ci-si-vo du-ran-te la in-te-gr
+a-ción
+ []
+
+
+Underfull \hbox (badness 1314) in paragraph at lines 138--139
+\T1/ptm/m/n/10 de ra-mas pa-ra-le-las del pro-yec-to (\T1/cmtt/m/n/10 sofia \T1
+/ptm/m/n/10 y \T1/cmtt/m/n/10 main\T1/ptm/m/n/10 , com-mit
+ []
+
+
+Underfull \hbox (badness 3668) in paragraph at lines 138--139
+\T1/ptm/m/n/10 en \T1/cmtt/m/n/10 DeviceDriver \T1/ptm/m/n/10 di-rec-cio-na-mie
+n-to bi-yec-ti-vo LBA/CHS,
+ []
+
+
+Underfull \hbox (badness 4792) in paragraph at lines 138--139
+\T1/ptm/m/n/10 ba-sa-do en GNO-ME/Libadwaita (\T1/cmtt/m/n/10 styles/main.css\T
+1/ptm/m/n/10 ). Si-
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 138--139
+\T1/ptm/m/n/10 co-lo \T1/cmtt/m/n/10 logicalBlock\T1/ptm/m/n/10 /\T1/cmtt/m/n/1
+0 blockSizeBytes\T1/ptm/m/n/10 /\T1/cmtt/m/n/10 byteCount\T1/ptm/m/n/10 /\T1/cm
+tt/m/n/10 data\T1/ptm/m/n/10 ,
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 138--139
+\T1/ptm/m/n/10 y \T1/cmtt/m/n/10 MemoryManager \T1/ptm/m/n/10 pa-só a emi-tir r
+e-por-tes
+ []
+
+
+Underfull \vbox (badness 1540) has occurred while \output is active []
+
+
+Underfull \hbox (badness 1406) in paragraph at lines 140--141
+[]\T1/ptm/m/n/10 Por eje-cu-tar-se en un úni-co hi-lo de Ja-vaS-cript ES6 en
+ []
+
+
+Underfull \hbox (badness 4084) in paragraph at lines 140--141
+\T1/ptm/m/n/10 el na-ve-ga-dor, el pro-yec-to asu-me con-ce-sio-nes con-cre-tas
+:
+ []
+
 LaTeX Font Info:    Font shape `T1/cmtt/bx/n' in size <10> not available
-(Font)              Font shape `T1/cmtt/m/n' tried instead on input line 141.
+(Font)              Font shape `T1/cmtt/m/n' tried instead on input line 142.
 
-Underfull \vbox (badness 1817) has occurred while \output is active []
-
-
-Underfull \hbox (badness 10000) in paragraph at lines 143--144
-\T1/ptm/m/n/10 Vec-to-ri-za-ción prio-ri-za-da de in-te-rrup-cio-nes de hard-
- []
-
-
-Underfull \hbox (badness 10000) in paragraph at lines 143--144
-\T1/ptm/m/n/10 wa-re (\T1/cmtt/m/n/10 IRQ_TIMER\T1/ptm/m/n/10 , \T1/cmtt/m/n/10
- IRQ_DISK_IO\T1/ptm/m/n/10 , \T1/cmtt/m/n/10 IRQ_DMA_DONE\T1/ptm/m/n/10 ,
- []
-
-
-Underfull \hbox (badness 2837) in paragraph at lines 143--144
-\T1/cmtt/m/n/10 IRQ_NET_RX\T1/ptm/m/n/10 ) y tram-pas de soft-wa-re (\T1/cmtt/m
-/n/10 TRAP_SYSCALL\T1/ptm/m/n/10 ,
+Underfull \hbox (badness 10000) in paragraph at lines 144--145
+\T1/cmtt/m/n/10 IRQ_DMA_FAULT\T1/ptm/m/n/10 , \T1/cmtt/m/n/10 IRQ_NET_RX\T1/ptm
+/m/n/10 , \T1/cmtt/m/n/10 IRQ_NET_TX_READY\T1/ptm/m/n/10 ,
  []
 
 LaTeX Font Info:    Font shape `T1/cmtt/bx/n' in size <7> not available
-(Font)              Font shape `T1/cmtt/m/n' tried instead on input line 160.
+(Font)              Font shape `T1/cmtt/m/n' tried instead on input line 161.
 
-Underfull \vbox (badness 10000) has occurred while \output is active []
+Underfull \vbox (badness 3668) has occurred while \output is active []
 
  [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}{/usr/share/texlive/texmf
 -dist/fonts/enc/dvips/base/8r.enc}{/usr/share/texlive/texmf-dist/fonts/enc/dvip
@@ -973,138 +1016,187 @@ s/cm-super/cm-super-t1.enc}
 
 
 ]
-Overfull \hbox (10.19624pt too wide) in paragraph at lines 258--258
+Overfull \hbox (10.19624pt too wide) in paragraph at lines 259--259
 \T1/cmtt/m/n/7 minikernel_so_2026_2_snapshot_v1\T1/ptm/m/n/7 .|  
  []
 
 
-Overfull \hbox (10.85016pt too wide) in paragraph at lines 325--325
+Overfull \hbox (10.85016pt too wide) in paragraph at lines 326--326
  \T1/cmtt/m/n/7 SEC_CHECK_ACL(sys:process_table, 
  []
 
 
-Overfull \hbox (14.37831pt too wide) in paragraph at lines 735--735
+Overfull \hbox (14.37831pt too wide) in paragraph at lines 736--736
  \T1/cmtt/m/n/7 TRAP_SECURITY_VIOLATION 
  []
 
 
-Overfull \hbox (26.4042pt too wide) in paragraph at lines 782--782
+Overfull \hbox (26.4042pt too wide) in paragraph at lines 783--783
  \T1/cmtt/m/n/7 kernel.exportFullSnapshot() 
  []
 
 
-Underfull \hbox (badness 2181) in paragraph at lines 806--807
+Underfull \hbox (badness 2181) in paragraph at lines 807--808
 \T1/ptm/m/n/10 cla-ses tron-ca-les exi-gi-das (\T1/cmtt/m/n/10 Kernel\T1/ptm/m/
 n/10 , \T1/cmtt/m/n/10 PCB\T1/ptm/m/n/10 , \T1/cmtt/m/n/10 MemoryManager\T1/ptm
 /m/n/10 ,
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 806--807
+Underfull \hbox (badness 10000) in paragraph at lines 807--808
 \T1/cmtt/m/n/10 FileManager\T1/ptm/m/n/10 , \T1/cmtt/m/n/10 DeviceDriver\T1/ptm
 /m/n/10 , \T1/cmtt/m/n/10 SecurityController
  []
 
 
-Underfull \hbox (badness 2894) in paragraph at lines 806--807
+Underfull \hbox (badness 2894) in paragraph at lines 807--808
 \T1/ptm/m/n/10 e \T1/cmtt/m/n/10 IPCMessage\T1/ptm/m/n/10 ), jun-to con sus cla
 -ses au-xi-lia-res de do-
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 806--807
+Underfull \hbox (badness 10000) in paragraph at lines 807--808
 \T1/ptm/m/n/10 mi-nio (\T1/cmtt/m/n/10 IPCBus\T1/ptm/m/n/10 , \T1/cmtt/m/n/10 S
 ystemClock\T1/ptm/m/n/10 , \T1/cmtt/m/n/10 InterruptController\T1/ptm/m/n/10 ,
  []
 
-[2]
-Underfull \hbox (badness 1122) in paragraph at lines 820--820
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [2]
+Overfull \vbox (196.56215pt too high) has occurred while \output is active []
+
+
+Underfull \hbox (badness 1122) in paragraph at lines 821--821
 []\T1/cmtt/m/n/7 + sysCall(target, action, payload, 
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 833--833
+Underfull \hbox (badness 10000) in paragraph at lines 834--834
 []\T1/cmtt/m/n/7 + type: 
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 844--844
+Underfull \hbox (badness 10000) in paragraph at lines 845--845
 []\T1/cmtt/m/n/7 - mailboxes: Map<String, 
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 859--859
+Underfull \hbox (badness 10000) in paragraph at lines 860--860
 []\T1/cmtt/m/n/7 + algorithm: 
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 873--873
+Underfull \hbox (badness 10000) in paragraph at lines 874--874
 []\T1/cmtt/m/n/7 + state: 
  []
 
 
-Underfull \hbox (badness 2261) in paragraph at lines 877--877
+Underfull \hbox (badness 2261) in paragraph at lines 878--878
 []\T1/cmtt/m/n/7 + registers: {PC, SP, ACC, PSW, 
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 887--887
+Underfull \hbox (badness 10000) in paragraph at lines 888--888
 []\T1/cmtt/m/n/7 + scheme: 
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 888--888
+Underfull \hbox (badness 10000) in paragraph at lines 889--889
 []\T1/cmtt/m/n/7 + fitAlgorithm: 
  []
 
 
-Underfull \hbox (badness 5939) in paragraph at lines 896--897
+Underfull \hbox (badness 5939) in paragraph at lines 897--898
 []\T1/cmtt/m/n/7 + calculateFragmentation(): 
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 916--916
+Underfull \hbox (badness 10000) in paragraph at lines 917--917
 []\T1/cmtt/m/n/7 + diskAlgorithm: 
  []
 
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
  [3]
-Overfull \hbox (32.86769pt too wide) in paragraph at lines 982--983
+Underfull \vbox (badness 2005) has occurred while \output is active []
+
+
+Overfull \hbox (32.86769pt too wide) in paragraph at lines 983--984
  [][] 
  []
 
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
-
-Underfull \vbox (badness 4060) has occurred while \output is active []
-
  [4]
-Underfull \hbox (badness 1533) in paragraph at lines 1054--1054
+Overfull \vbox (22.10086pt too high) has occurred while \output is active []
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [5]
+Underfull \hbox (badness 1533) in paragraph at lines 1055--1055
 []\T1/ptm/b/n/8 Figura 14. |\T1/ptm/m/n/8 Dia-gra-ma Entidad-Relación del Es-qu
 e-ma de Per-sis-ten-cia en
  []
 
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <8> not available
-(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 1062.
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 1063.
 
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
- [5]
-Underfull \hbox (badness 1205) in paragraph at lines 1089--1090
-[]\T1/ptm/m/n/10 Los re-sul-ta-dos em-pí-ri-cos de la sui-te de prue-bas (\T1/c
-mtt/m/n/10 node
+Underfull \hbox (badness 3291) in paragraph at lines 1090--1091
+[]\T1/ptm/m/n/10 La eje-cu-ción de \T1/cmtt/m/n/10 node tests/verify_minikernel
+.js
  []
 
 
-Underfull \vbox (badness 10000) has occurred while \output is active []
+Underfull \hbox (badness 3250) in paragraph at lines 1092--1093
+[]\T1/ptm/b/n/10 Aislamiento Mi-cro-ker-nel y Trá-fi-co IPC: $\OT1/ztmcm/m/n/10
+ 74$ \T1/ptm/m/n/10 men-sa-
+ []
 
- [6]
+
+Underfull \hbox (badness 6961) in paragraph at lines 1092--1093
+\T1/ptm/m/n/10 jes IPC des-pa-cha-dos sin aco-pla-mien-to di-rec-to en-tre
+ []
+
+
+Underfull \hbox (badness 6284) in paragraph at lines 1092--1093
+\T1/ptm/m/n/10 los cin-co ser-vi-do-res (in-clu-yen-do \T1/cmtt/m/n/10 MEM_QUER
+Y_REGION\T1/ptm/m/n/10 ,
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 1092--1093
+\T1/cmtt/m/n/10 IPC_MEM_STATUS_REPORT\T1/ptm/m/n/10 , \T1/cmtt/m/n/10 EXEC_DISK
+_BATCH \T1/ptm/m/n/10 y
+ []
+
+
+Underfull \hbox (badness 1082) in paragraph at lines 1093--1094
+\T1/ptm/m/n/10 en es-cri-tu-ra DMA, de-tec-ción de \T1/cmtt/m/n/10 DMA_MEM_FAUL
+T\T1/ptm/m/n/10 , frag-
+ []
+
+[6]
+Underfull \hbox (badness 4699) in paragraph at lines 1094--1095
+[]\T1/ptm/b/n/10 Auditoría ACL y DOM: $\OT1/ztmcm/m/n/10 4$ \T1/ptm/m/n/10 re-g
+is-tros in-mu-ta-bles en
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 1094--1095
+\T1/cmtt/m/n/10 SecurityAuditLog \T1/ptm/m/n/10 con ca-de-na hash en-ca-de-na-d
+a y
+ []
+
+
+Underfull \hbox (badness 1043) in paragraph at lines 1094--1095
+\OT1/ztmcm/m/n/10 100$ \T1/ptm/m/n/10 iden-ti-fi-ca-do-res DOM ve-ri-fi-ca-dos 
+en \T1/cmtt/m/n/10 index.html \T1/ptm/m/n/10 y
+ []
+
 
 LaTeX Warning: Text page 7 contains only floats.
 
@@ -1112,9 +1204,77 @@ LaTeX Warning: Text page 7 contains only floats.
 
 LaTeX Warning: Text page 8 contains only floats.
 
-[8] [9] [10] (./Informe_Tecnico_IEEE_Minikernel_SO2026_2.aux
-LaTeX Info: Redefining \. on input line 10.
-LaTeX Info: Redefining \% on input line 10.
+[8]
+Overfull \hbox (6.07707pt too wide) in paragraph at lines 1122--1122
+\T1/ptm/m/n/7 (\T1/cmtt/m/n/7 ModeloER/minikernel_esquema.dbml\T1/ptm/m/n/7 ): 
+
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 1133--1134
+[]\T1/ptm/m/n/10 El ais-la-mien-to es-tric-to so-bre \T1/cmtt/m/n/10 IPCBus \T1
+/ptm/m/n/10 per-mi-tió in-
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 1133--1134
+\T1/ptm/m/n/10 te-grar cam-bios pro-fun-dos en tres sub-sis-te-mas
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 1133--1134
+\T1/ptm/m/n/10 (\T1/cmtt/m/n/10 FileManager\T1/ptm/m/n/10 , \T1/cmtt/m/n/10 Dev
+iceDriver \T1/ptm/m/n/10 y \T1/cmtt/m/n/10 MemoryManager\T1/ptm/m/n/10 )
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 1133--1134
+\T1/ptm/m/n/10 sin in-tro-du-cir de-pen-den-cias di-rec-tas en-tre ser-vi-do-
+ []
+
+
+Underfull \hbox (badness 2065) in paragraph at lines 1133--1134
+\T1/ptm/m/n/10 res. El cos-to ope-ra-ti-vo es man-te-ner con-tra-tos ex-plí-ci-
+
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 1133--1134
+\T1/ptm/m/n/10 tos (\T1/cmtt/m/n/10 MEM_QUERY_REGION\T1/ptm/m/n/10 , \T1/cmtt/m
+/n/10 IPC_MEM_STATUS_REPORT\T1/ptm/m/n/10 ,
+ []
+
+
+Underfull \hbox (badness 4205) in paragraph at lines 1133--1134
+\T1/cmtt/m/n/10 logicalBlock\T1/ptm/m/n/10 /\T1/cmtt/m/n/10 blockSizeBytes\T1/p
+tm/m/n/10 ), pe-ro to-da vio-la-ción
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 1134--1135
+[]\T1/ptm/m/n/10 Varias in-va-rian-tes de con-sis-ten-cia se re-sol-vie-ron
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 1134--1135
+\T1/ptm/m/n/10 blo-quean-do tran-si-cio-nes an-tes que ocul-tán-do-las:
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 1134--1135
+\T1/cmtt/m/n/10 MemoryManager \T1/ptm/m/n/10 re-cha-za cam-biar de es-que-ma co
+n
+ []
+
+
+Underfull \hbox (badness 7540) in paragraph at lines 1134--1135
+\T1/cmtt/m/n/10 ERR_SCHEME_CHANGE_BLOCKED \T1/ptm/m/n/10 si hay pro-ce-sos ac-t
+i-
+ []
+
+[9] [10] [11] (./Informe_Tecnico_IEEE_Minikernel_SO2026_2.aux
+LaTeX Info: Redefining \. on input line 9.
+LaTeX Info: Redefining \% on input line 9.
 )
  ***********
 LaTeX2e <2025-11-01>
@@ -1122,32 +1282,33 @@ L3 programming layer <2026-03-20>
  ***********
 Package rerunfilecheck Info: File `Informe_Tecnico_IEEE_Minikernel_SO2026_2.out
 ' has not changed.
-(rerunfilecheck)             Checksum: AE63E74ACB235F19CAEF04FB748D71C9;7200.
+(rerunfilecheck)             Checksum: E12F36B3B923E11BF4894909B429B322;7650.
  ) 
 Here is how much of TeX's memory you used:
- 26947 strings out of 468489
- 495949 string characters out of 5440513
- 1163580 words of memory out of 6000000
- 55321 multiletter control sequences out of 15000+600000
- 725935 words of font info for 169 fonts, out of 8000000 for 9000
+ 26952 strings out of 468489
+ 496031 string characters out of 5440513
+ 1166450 words of memory out of 6000000
+ 55324 multiletter control sequences out of 15000+600000
+ 725619 words of font info for 168 fonts, out of 8000000 for 9000
  430 hyphenation exceptions out of 8191
- 102i,15n,107p,1894b,869s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 102i,15n,107p,1452b,869s stack positions out of 10000i,1000n,20000p,200000b,200000s
 </usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></us
 r/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share
 /texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texli
-ve/texmf-dist/fonts/type1/public/cm-super/sftt0800.pfb></usr/share/texlive/texm
-f-dist/fonts/type1/public/cm-super/sftt0900.pfb></usr/share/texlive/texmf-dist/
-fonts/type1/public/cm-super/sftt1000.pfb></usr/share/texlive/texmf-dist/fonts/t
-ype1/urw/symbol/usyr.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/symbol/
-usyr.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmb8a.pfb></usr/
-share/texlive/texmf-dist/fonts/type1/urw/times/utmbi8a.pfb></usr/share/texlive/
-texmf-dist/fonts/type1/urw/times/utmr8a.pfb></usr/share/texlive/texmf-dist/font
-s/type1/urw/times/utmri8a.pfb>
-Output written on Informe_Tecnico_IEEE_Minikernel_SO2026_2.pdf (10 pages, 30023
-1 bytes).
+ve/texmf-dist/fonts/type1/public/cm-super/sftc0800.pfb></usr/share/texlive/texm
+f-dist/fonts/type1/public/cm-super/sftt0800.pfb></usr/share/texlive/texmf-dist/
+fonts/type1/public/cm-super/sftt0900.pfb></usr/share/texlive/texmf-dist/fonts/t
+ype1/public/cm-super/sftt1000.pfb></usr/share/texlive/texmf-dist/fonts/type1/ur
+w/symbol/usyr.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/symbol/usyr.pf
+b></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmb8a.pfb></usr/share/t
+exlive/texmf-dist/fonts/type1/urw/times/utmbi8a.pfb></usr/share/texlive/texmf-d
+ist/fonts/type1/urw/times/utmr8a.pfb></usr/share/texlive/texmf-dist/fonts/type1
+/urw/times/utmri8a.pfb>
+Output written on Informe_Tecnico_IEEE_Minikernel_SO2026_2.pdf (11 pages, 33340
+5 bytes).
 PDF statistics:
- 267 PDF objects out of 1000 (max. 8388607)
- 228 compressed objects within 3 object streams
- 72 named destinations out of 1000 (max. 500000)
- 165 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 283 PDF objects out of 1000 (max. 8388607)
+ 241 compressed objects within 3 object streams
+ 75 named destinations out of 1000 (max. 500000)
+ 173 words of extra memory for PDF output out of 10000 (max. 10000000)
 

@@ -1,6 +1,7 @@
 # Diseño, Modelado Formal e Implementación Web de un Sistema Operativo Modular bajo Arquitectura Microkernel/Minikernel
 
-**Autores:** Grupo de Trabajo — Ingeniería de Sistemas  
+**Autores:** Brayan Estiven Aguirre Aristizabal (20231020156), Juan David Cardozo Trujillo (20231020155), Josep Emanuel Leon Joya (20231020160), Sara Sofia Castro Quiroga (20231020212)  
+**Docente:** Gerals Breek Fuenmayor Rivadeneira  
 **Institución:** Universidad Distrital Francisco José de Caldas, Facultad de Ingeniería, Proyecto Curricular de Ingeniería de Sistemas, Bogotá D.C., Colombia (2026)  
 **Asignatura:** Sistemas Operativos — Evaluación Práctica Integradora (30%)  
 **Estándar de Documentación:** Norma Técnica IEEE (*Institute of Electrical and Electronics Engineers*)
@@ -8,31 +9,37 @@
 ---
 
 ## *Abstract*
-This technical paper presents the formal software engineering specification, object-oriented architectural modeling, and interactive web simulation of a modular Operating System built strictly upon a **Microkernel / Minikernel** architecture. Unlike monolithic kernels where process scheduling, memory allocation, file systems, I/O device drivers, and security policies share a single privileged address space, the proposed Minikernel isolates the core (`Kernel`) to three primitive responsibilities: master clock tick generation with explicit Context Switch overhead ($T_{cs}$), prioritized hardware/software interrupt dispatching (`InterruptController`), and an Inter-Process Communication message bus (`IPCBus` / `IPCMessage`). All five operating system subsystems—Process Server (`ProcessManager` & `PCB`), Memory Server (`MemoryManager`), File System Server (`FileManager`), I/O & Network Server (`DeviceDriver` & `DMAController`), and Security Reference Monitor (`SecurityController`)—execute as decoupled user-space servers communicating exclusively through immutable IPC transactions. This document integrates the complete matrix of 30 Functional Requirements (`RF-01` to `RF-30`) and 12 Non-Functional Requirements (`RNF-01` to `RNF-12`), 10 formal Use Case specifications (`CU-01` to `CU-10`) with their corresponding 10 UML Activity Diagrams, the unified UML Class Architecture, the UX/UI Web Navigation Map, the Relational/NoSQL Persistence Schema (`LocalStorage`/`IndexedDB`), and a Cross-Verification Matrix designed to guarantee zero conceptual or implementation discrepancies (*Zero Kernel Faults*).
+This technical report documents the architectural specification, formal software engineering modeling, and interactive web simulation of an educational Operating System structured around a **Microkernel / Minikernel** design. Rather than placing process scheduling, memory allocation, file systems, device drivers, and access control inside a single privileged address space, the `Kernel` restricts itself to master clock stepping with explicit context-switch overhead ($T_{cs}$), prioritized interrupt vectoring (`InterruptController`), and an immutable message-passing bus (`IPCBus` / `IPCMessage`). Five user-space servers (`ProcessManager`, `MemoryManager`, `FileManager`, `DeviceDriver`, and `SecurityController`) communicate exclusively through `Kernel.sendIPC()`, alongside a dedicated `UI_MONITOR` endpoint for read-only telemetry. This final report reconciles the conceptual baseline from the First Delivery (`PRIMERA_ENTREGA_SO`, originally scoped at 41 functional requirements, 14 non-functional requirements, and 12 use cases) with the live ES6 codebase, the relational schema (`ModeloER/minikernel_esquema.dbml`), and the automated verification suite (`tests/verify_minikernel.js`), which passes across 74 dispatched IPC messages, 4 chained audit entries, and 100 verified DOM identifiers.
 
-**Palabras Clave (*Index Terms*)—** *Microkernel, Minikernel, Inter-Process Communication (IPC), Process Control Block (PCB), Banker's Algorithm, Memory Fragmentation, FAT, Inodes, Disk Arm Scheduling, Direct Memory Access (DMA), Access Control List (ACL).*
+**Palabras Clave (*Index Terms*)—** *Microkernel, Minikernel, Inter-Process Communication (IPC), Process Control Block (PCB), Banker's Algorithm, Memory Fragmentation, FAT, Inodes, Disk Arm Scheduling, Direct Memory Access (DMA), Access Control List (ACL), CRC-32, fsck.*
 
 ---
 
 ## I. INTRODUCCIÓN Y ARQUITECTURA MANDATORIA MICROKERNEL
 
-El diseño de sistemas operativos contemporáneos enfrenta el compromiso fundamental entre rendimiento, aislamiento de fallos y verificabilidad formal [1], [2]. En una arquitectura **Microkernel / Minikernel**, el núcleo privilegiado se reduce al mínimo indispensable (*Mecanismo*), delegando las políticas de gestión de recursos a servidores independientes en espacio de usuario (*Política*) [3].
+Cuando un controlador de disco intenta escribir por DMA sobre la dirección física de un proceso que ya no existe (por ejemplo, el PID `4242` en una prueba de inyección de fallas), el sistema operativo revela de inmediato si su arquitectura es modular o si funciona como un monolito encubierto. En esta implementación, `DeviceDriver` no puede leer la tabla de particiones de `MemoryManager` ni escribir en la bitácora de `SecurityController` mediante una referencia directa en memoria: debe enviar `MEM_QUERY_REGION` a través de `Kernel.sendIPC()`, recibir `null`, abortar la transferencia con `DMA_MEM_FAULT`, disparar la interrupción `IRQ_DMA_FAULT` hacia `InterruptController` y dejar que la rutina ISR notifique a `SECURITY_SERVER` con `SEC_REPORT_DMA_FAULT`. Si algún módulo omite registrar su endpoint o rompe el contrato del payload, el fallo queda expuesto en la traza del bus en lugar de corromper silenciosamente otro subsistema.
 
-### A. Principio de Aislamiento Estricto e Intercambio de Mensajes (IPC)
-En cumplimiento estricto de la Guía de Proyecto (Sección 1), el sistema implementado prohíbe cualquier invocación o referencia directa acoplada entre los módulos servidores. Toda operación inter-módulos se materializa mediante una estructura transaccional `IPCMessage`:
+Ese límite resultó determinante durante la integración de las ramas paralelas del equipo (`sofia` y `main`, commit `4217697`). Mientras un frente ampliaba `FileManager` con inodos, permisos `rwx` y verificación `fsck()`, otro frente reescribía `DeviceDriver` con direccionamiento LBA/CHS, sumas de comprobación `crc32` por sector y sockets con fragmentación por `MTU`, y un tercero migraba la interfaz a un tema oscuro basado en GNOME/Libadwaita (`styles/main.css`). La razón por la que esos cambios convergieron sin reescribir el núcleo fue que el contrato de `IPCMessage`, fundamentado en el principio de mínimo privilegio de Liedtke [3] y la separación entre mecanismo y política descrita por Tanenbaum y Bos [1], obligó a negociar cada frontera de forma explícita: `FileManager` adaptó sus lecturas y escrituras al protocolo `logicalBlock` / `blockSizeBytes` / `byteCount` / `data`, y `MemoryManager` pasó a publicar reportes de solo lectura (`IPC_MEM_STATUS_REPORT`) hacia el endpoint `UI_MONITOR`.
+
+No se trata de un microkernel sobre silicio ni pretende serlo. Se ejecuta en un único hilo de JavaScript ES6 dentro del navegador, lo cual impone concesiones técnicas concretas: `Kernel.sendIPC()` despacha de manera síncrona dentro del turno de evento en lugar de conmutar pilas de hardware en `Ring 0`/`Ring 3`, y la inmutabilidad de `SecurityAuditLog` o `FragmentationReport` depende de `Object.freeze()` antes que de una MMU física. Dentro de esas restricciones, el aislamiento entre servidores se sostiene sin excepciones.
+
+### A. Aislamiento de Servidores e Intercambio de Mensajes (IPC)
+
+Ningún servidor importa ni referencia directamente a otro servidor. Toda interacción atraviesa `IPCBus` bajo la mediación previa de `SecurityController`:
 
 ```mermaid
 flowchart LR
     subgraph UserSpace ["Espacio de Usuario (Servidores Desacoplados)"]
         PS["Servidor de Procesos\n(ProcessManager / PCB)"]
         MM["Servidor de Memoria\n(MemoryManager)"]
-        FS["Servidor de Archivos\n(FileManager: FAT / Inodos)"]
+        FS["Servidor de Archivos\n(FileManager: FAT / Inodos / fsck)"]
         IO["Servidor de E/S y Red\n(DeviceDriver / DMA / Sockets)"]
         SEC["Servidor de Seguridad\n(SecurityController / ACL)"]
+        UI["Monitor de Telemetría\n(UI_MONITOR / AppController)"]
     end
 
     subgraph KernelSpace ["Espacio Privilegiado (Minikernel Core)"]
-        K["Kernel Core\n(SystemClock + Context Switch T_cs)"]
+        K["Kernel Core\n(SystemClock + Context Switch T_cs + cpuTimeline)"]
         IPC["Bus Central IPC\n(IPCBus / IPCMessage)"]
         IRQ["Controlador de Interrupciones\n(InterruptController / IVT)"]
     end
@@ -40,9 +47,10 @@ flowchart LR
     PS <-->|"IPCMessage"| IPC
     MM <-->|"IPCMessage"| IPC
     FS <-->|"IPCMessage"| IPC
-    IO <-->|"IPCMessage"| IPC
-    SEC <-->|"Hook ACL / Audit"| IPC
-    IO -.->|"IRQ_DMA_DONE"| IRQ
+    IO <-->|"IPCMessage / MEM_QUERY_REGION"| IPC
+    SEC <-->|"Hook ACL / SEC_REPORT_DMA_FAULT"| IPC
+    MM -->|"IPC_MEM_STATUS_REPORT"| UI
+    IO -.->|"IRQ_DMA_DONE / IRQ_DMA_FAULT / IRQ_DISK_ERROR"| IRQ
     MM -.->|"TRAP_SIGSEGV"| IRQ
     IRQ --> K
     K <--> IPC
@@ -52,42 +60,42 @@ flowchart LR
 
 ## II. INGENIERÍA DE REQUERIMIENTOS (FUNCIONALES Y NO FUNCIONALES)
 
-La Tabla I especifica los **30 Requerimientos Funcionales (`RF-01` a `RF-30`)** codificados en términos de **Entrada, Procesamiento, Salida y Restricciones de Arquitectura Minikernel**, cubriendo el núcleo y los 5 módulos técnicos.
+La Tabla I recoge los **30 Requerimientos Funcionales (`RF-01` a `RF-30`)** verificados contra la implementación actual en `src/` y `tests/verify_minikernel.js`.
 
 ### A. Matriz de Requerimientos Funcionales (`RF-01` a `RF-30`)
 
 | Código | Módulo | Nombre del Requerimiento | Entrada | Procesamiento | Salida | Restricción de Arquitectura Minikernel |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **RF-01** | Core / IPC | Reloj Maestro del Sistema (`SystemClock`) | Frecuencia $\Delta t \in [80, 3000]\text{ ms}$, comandos `START`, `PAUSE`, `STEP`, `RESET`. | Incrementa atómicamente `currentTick`, dispara el ciclo maestro del núcleo y sincroniza los servidores vía IPC. | Pulso `currentTick` actualizado y telemetría emitida a la UI. | El reloj maestro reside exclusivamente en `Kernel`; los servidores no poseen temporizadores propios. |
-| **RF-02** | Core / IPC | Overhead de Cambio de Contexto ($T_{cs}$) | Parámetro configurable $T_{cs} \in [0, 10]$ ticks, `PCB` saliente y `PCB` entrante. | Durante $T_{cs}$ ticks coloca la CPU en estado `CONTEXT_SWITCHING`, guarda registros (`PC`, `SP`, `Acc`) del proceso saliente y restaura los del entrante. | Contabilización exacta de ticks de overhead y restauración de registros en CPU. | El núcleo solo conmuta registros físicos; la decisión de qué proceso elegir proviene de `PROCESS_SERVER`. |
-| **RF-03** | Core / IPC | Enrutamiento en el Bus IPC (`IPCBus`) | Instancia `IPCMessage` (`id`, `tick`, `sender`, `receiver`, `action`, `payload`, `status`, `authContext`). | Valida el endpoint receptor, ejecuta el hook de seguridad ACL, entrega el mensaje al buzón destino y registra la respuesta en el historial circular. | `IPCMessage` con estado `SUCCESS` o `REJECTED` y traza en vivo en el monitor IPC. | Prohibido el acoplamiento directo entre clases de servidores; 100% del tráfico pasa por `IPCBus`. |
-| **RF-04** | Core / IPC | Despacho de Llamadas al Sistema (`SyscallDispatcher`) | Código de syscall (`SYS_FORK`, `SYS_ALLOC`, `SYS_FREE`, `SYS_READ_FILE`, `SYS_WRITE_FILE`, `SYS_IO_DISK_REQ`, etc.). | Conmuta a modo privilegiado y traduce la petición en un `IPCMessage` dirigido al servidor competente. | Resultado de la operación o código de excepción devuelto al emisor. | El despachador en el núcleo no implementa lógica de archivos, memoria ni E/S. |
-| **RF-05** | Core / IPC | Vectorización de Interrupciones (`InterruptController`) | Solicitud `InterruptRequest` (`irqCode`, `type`, `priority`, `targetPid`). | Encola por prioridad estricta (`0=TRAP_SIGSEGV`, `1=IRQ_DMA_DONE`, `2=IRQ_TIMER`) y ejecuta la rutina ISR registrada en la tabla `ivt`. | Despacho de ISR y notificación IPC al servidor correspondiente. | Las rutinas ISR en el núcleo son mínimas (*Top-Half*) y delegan el manejo a los servidores vía IPC. |
-| **RF-06** | Core / IPC | Mediación Pre-Despacho ACL en Bus IPC | `IPCMessage` en tránsito con `authContext` (`userId`, `username`, `role`). | Antes de entregar el mensaje al servidor destino, consulta el validador del `SecurityController` (`SECURITY_SERVER`). | Autorización (`ACCEPTED`) o rechazo inmediato (`REJECTED`) con log de auditoría. | Implementa el patrón *Reference Monitor* desacoplado entre `IPCBus` y `SecurityController`. |
+| **RF-01** | Core / IPC | Reloj Maestro del Sistema (`SystemClock`) | Frecuencia $\Delta t \in [80, 3000]\text{ ms}$, comandos `START`, `PAUSE`, `STEP`, `RESET`. | Incrementa atómicamente `currentTick`, dispara el ciclo maestro del núcleo y registra `cpuTimeline` (ventana deslizante de 400 ticks). | Pulso `currentTick` actualizado, traza de Gantt y telemetría emitida a la UI. | El reloj maestro reside exclusivamente en `Kernel`; los servidores no poseen temporizadores propios. |
+| **RF-02** | Core / IPC | Overhead de Cambio de Contexto ($T_{cs}$) | Parámetro configurable $T_{cs} \in [0, 10]$ ticks, `PCB` saliente y `PCB` entrante. | Durante $T_{cs}$ ticks coloca la CPU en `CONTEXT_SWITCHING` (`PSW = KERNEL_CS`), guarda registros (`PC`, `SP`, `Acc`) y restaura los del entrante. | Contabilización exacta de ticks de overhead en `cpuTimeline` (`cs = true`) y restauración de registros. | El núcleo solo conmuta registros; la selección del siguiente `PID` proviene de `PROCESS_SERVER`. |
+| **RF-03** | Core / IPC | Enrutamiento en el Bus IPC (`IPCBus`) | Instancia `IPCMessage` (`id`, `tick`, `sender`, `receiver`, `action`, `payload`, `status`, `authContext`). | Valida el endpoint receptor (incluyendo `UI_MONITOR`), ejecuta el hook ACL, entrega el mensaje al handler destino y guarda el historial. | `IPCMessage` con estado `SUCCESS` o `REJECTED` y traza en vivo en el monitor IPC. | Prohibido el acoplamiento directo entre clases de servidores; 100% del tráfico pasa por `IPCBus`. |
+| **RF-04** | Core / IPC | Despacho de Llamadas al Sistema (`SyscallDispatcher`) | Código de syscall (`SYS_FORK`, `SYS_ALLOC`, `SYS_FREE`, `SYS_READ_FILE`, `SYS_IO_DISK_REQ`, `SYS_NET_BIND`, etc.). | Traduce la petición en un `IPCMessage` dirigido al servidor competente con el contexto de sesión vigente. | Resultado de la operación o código de error (`-EINVAL`, `-ECONNREFUSED`, etc.) devuelto al emisor. | El despachador en el núcleo no implementa lógica de archivos, memoria, red ni E/S. |
+| **RF-05** | Core / IPC | Vectorización de Interrupciones (`InterruptController`) | Solicitud `InterruptRequest` (`irqCode`, `type`, `priority`, `targetPid`, `data`). | Encola por prioridad (`TRAP_SIGSEGV`, `IRQ_DMA_DONE`, `IRQ_DMA_FAULT`, `IRQ_NET_RX`, `IRQ_NET_TX_READY`, `IRQ_DISK_ERROR`) y despacha la ISR en `ivt`. | Despacho de ISR, despertar `IPC_IO_WAKEUP`, confirmación `IPC_IO_COMPLETED` o reporte `SEC_REPORT_DMA_FAULT`. | Las rutinas ISR en el núcleo son mínimas (*Top-Half*) y delegan el manejo a los servidores vía IPC. |
+| **RF-06** | Core / IPC | Mediación Pre-Despacho ACL en Bus IPC | `IPCMessage` en tránsito con `authContext` (`userId`, `username`, `role`). | Antes de entregar el mensaje al servidor destino, consulta `SecurityController.validateIPCMessage(msg)`. | Autorización (`ACCEPTED`) o rechazo inmediato (`REJECTED`) con entrada en `SecurityAuditLog`. | Implementa el patrón *Reference Monitor* desacoplado entre `IPCBus` y `SecurityController`. |
 | **RF-07** | 2.1 Procesos | Creación de Aplicaciones y Procesos (`SYS_FORK`) | Nombre de app, tipo (`COMPILED` / `INTERPRETED`), prioridad, ráfaga CPU ($T_{burst}$), memoria requerida ($M_{req}$ KB). | Solicita reserva de RAM a `MEMORY_SERVER` vía IPC; si tiene éxito, instancia `PCB` con `PID` único en estado `READY`. | Objeto `PCB` insertado en `Ready Queue` y vinculado a su partición RAM. | Si `MEMORY_SERVER` rechaza la reserva, `PROCESS_SERVER` aborta la admisión sin corromper las colas. |
-| **RF-08** | 2.1 Procesos | Estructura Dinámica del `PCB` y Registros CPU | Pulso de ejecución de CPU sobre el proceso activo. | Actualiza dinámicamente `PID`, `state`, registros simulados (`PC`, `SP`, `Acc`), `priority`, `cpuTimeUsed`, `remainingTime`, `waitingTime` y punteros a memoria (`baseAddress`, `limitAddress`). | Tarjeta e inspector de `PCB` actualizados en tiempo real en cada tick. | El `PCB` almacena los punteros `baseAddress` y `limitAddress` otorgados por `MemoryManager`. |
-| **RF-09** | 2.1 Procesos | Planificación de CPU Parametrizable (`RR`, `Prioridades`, `SJF/SRTF`) | Algoritmo seleccionado (`RR` con Quantum $Q$, `PRIORITY_PREEMPTIVE`, `SRTF`) y cola de listos. | Evalúa en cada tick: en `RR` rota por expiración de Quantum $Q$; en `PRIORITY_PREEMPTIVE` expropia si llega menor valor numérico de prioridad; en `SRTF` expropia si llega menor ráfaga restante ($T_r$). | Decisión de despacho o expropiación (`contextSwitchRequired`) enviada al `Kernel`. | La política algorítmica reside en `ProcessManager` y el mecanismo de cambio de contexto en `Kernel`. |
-| **RF-10** | 2.1 Procesos | Transiciones y Visualización de Colas en Tiempo Real | Eventos de admisión, despacho, bloqueo por E/S o semáforo, despertar por IRQ y terminación. | Mueve dinámicamente cada `PCB` entre `Ready Queue`, `Running (CPU)`, `Blocked Queue` y `Terminated`. | Representación gráfica instantánea de las colas y sus procesos en la UI. | Al terminar (`remainingTime == 0`), emite automáticamente `SYS_FREE` al `MEMORY_SERVER` vía IPC. |
+| **RF-08** | 2.1 Procesos | Estructura Dinámica del `PCB` y Registros CPU | Pulso de ejecución de CPU sobre el proceso activo. | Actualiza dinámicamente `PID`, `state`, registros simulados (`PC`, `SP`, `Acc`), `priority`, `cpuTimeUsed`, `remainingTime`, `waitingTime` y punteros a memoria (`baseAddress`, `limitAddress`). | Tarjeta, diagrama de Gantt e inspector de `PCB` actualizados en tiempo real. | El `PCB` almacena los punteros `baseAddress` y `limitAddress` otorgados por `MemoryManager`. |
+| **RF-09** | 2.1 Procesos | Planificación de CPU Parametrizable (`RR`, `Prioridades`, `SJF/SRTF`) | Algoritmo seleccionado (`RR` con Quantum $Q$, `PRIORITY_PREEMPTIVE`, `SRTF`) y cola de listos. | Evalúa en cada tick: en `RR` rota por expiración de Quantum $Q$; en `PRIORITY_PREEMPTIVE` expropia ante menor valor numérico; en `SRTF` expropia ante menor ráfaga restante ($T_r$). | Decisión de despacho o expropiación (`contextSwitchRequired`) enviada al `Kernel`. | La política algorítmica reside en `ProcessManager` y el mecanismo de cambio de contexto en `Kernel`. |
+| **RF-10** | 2.1 Procesos | Transiciones y Visualización de Colas en Tiempo Real | Eventos de admisión, despacho, bloqueo (`PROC_BLOCK_IO` / semáforo), despertar por IRQ y terminación. | Mueve dinámicamente cada `PCB` entre `Ready Queue`, `Running (CPU)`, `Blocked Queue` y `Terminated`. | Representación gráfica instantánea de las colas y su línea temporal en la UI. | Al terminar (`remainingTime == 0`), emite automáticamente `SYS_FREE` al `MEMORY_SERVER` vía IPC. |
 | **RF-11** | 2.1 Procesos | Sincronización mediante Semáforos y Mutex | Operación `WAIT` ($P$) o `SIGNAL` ($V$) sobre un `Semaphore` (`MUTEX_PRINTER`, `SEM_DB_POOL`) y `PID`. | En `WAIT` decrementa contador y bloquea al proceso si es $<0$; en `SIGNAL` incrementa y despierta en orden FIFO al primer proceso en espera. | Estado del semáforo (`value`, `holderPid`, `waitingPids`) y transición de cola del proceso. | Canalizado como llamada `SYS_SEM_OP` a través del bus IPC del Microkernel. |
-| **RF-12** | 2.1 Procesos | Prevención de Interbloqueos con Algoritmo del Banquero | Matrices `Allocation`, `Max`, vector `Available`, solicitud `Request` de un proceso $P_i$. | Calcula $Need = Max - Allocation$, valida $Request \le Need$ y $Request \le Available$, simula asignación provisoria y ejecuta el algoritmo de seguridad buscando secuencia $\langle P_{s_1}, \dots, P_{s_n} \rangle$. | Veredicto `SAFE` (con secuencia segura y actualización de matrices) o `UNSAFE` (rollback preventivo de deadlock). | Impide interbloqueos antes de comprometer recursos compartidos entre procesos. |
-| **RF-13** | 2.1 Procesos | Métricas de Rendimiento y Overhead de Conmutación | Historial de ticks ejecutados, ticks en `CONTEXT_SWITCHING` y tiempos de espera ($W_t$). | Calcula el tiempo de espera acumulado por proceso y los ticks invertidos en cambios de contexto ($T_{cs}$). | Indicadores en tiempo real de conmutaciones de CPU y ticks de penalización. | Coherencia exacta entre el parámetro $T_{cs}$ del `Kernel` y las pausas de conmutación en CPU. |
-| **RF-14** | 2.2 Memoria | Esquema de Memoria Estática (Particiones Fijas) | Selección de modo `STATIC_FIXED` y solicitud $(PID, M_{req})$. | Administra particiones fijas preconfiguradas (`128, 256, 128, 256, 128 KB` + `128 KB` Kernel) y adjudica una partición libre $\ge M_{req}$. | Partición fija asignada y cálculo de su fragmentación interna ($S_{part} - M_{req}$). | Gestionado exclusivamente por `MemoryManager` tras recibir `SYS_ALLOC` vía IPC. |
-| **RF-15** | 2.2 Memoria | Esquema de Memoria Dinámica (`First-Fit`, `Best-Fit`, `Worst-Fit`) | Selección de modo `DYNAMIC_VARIABLE`, algoritmo (`FIRST_FIT`, `BEST_FIT`, `WORST_FIT`) y solicitud $(PID, M_{req})$. | Selecciona el hueco libre según la política activa, divide el bloque (*Splitting*) ajustándolo exactamente a $M_{req}$, y al liberar (`SYS_FREE`) fusiona huecos libres adyacentes (*Coalescing*). | Mapa dinámico de bloques RAM actualizado y punteros `base`/`limit` retornados por IPC. | En modo dinámico las particiones se crean del tamaño exacto solicitado (`FI = 0 KB`). |
-| **RF-16** | 2.2 Memoria | Análisis Matemático y Gráfico de Fragmentación Interna y Externa | Mapa actual de particiones ocupadas y libres en `MemoryManager`. | Calcula en cada operación: $FI = \sum (S_i - M_{req,i})$ en bloques ocupados y $FE = M_{free} - M_{max\_hole}$ en bloques libres no contiguos. | Objeto `FragmentationReport` y mapa gráfico proporcional de bloques en la UI. | Distingue rigurosamente entre Fragmentación Interna (particiones fijas) y Externa (particiones variables). |
-| **RF-17** | 2.3 Archivos | Estructura Jerárquica de Directorios y Metadatos (`FSNode`) | Ruta (`/` , `/bin`, `/etc`, `/home`, `/pub`), propietario, permisos `rwx` y contenido. | Mantiene el árbol jerárquico de nodos `FSNode` con atributos `id`, `name`, `path`, `type`, `sizeBytes`, `owner`, `permissions`, `createdAt`, `updatedAt`. | Árbol interactivo de directorios y panel de metadatos en la interfaz web. | Ningún proceso muta nodos directamente; toda operación se solicita a `FS_SERVER` vía IPC. |
-| **RF-18** | 2.3 Archivos | Formateo Parametrizable del Sistema de Archivos (`FAT` vs. `Inodos`) | Tipo de formato (`FAT` o `INODES`) y tamaño de bloque/cluster (`512 B`, `1024 B`, `4096 B`). | Reinicializa la tabla de bloques/clusters (`fatTable` con enlaces `nextBlock`/`EOF` o `inodeTable` con punteros directos e indirecto) y recrea el árbol base. | Volumen formateado y visualización inmediata de la tabla FAT o tabla de Inodos. | Requiere rol `ROOT` validado por `SecurityController` antes de permitir `SYS_FORMAT_FS`. |
-| **RF-19** | 2.3 Archivos | Operaciones CRUD de Archivos y Directorios | Operaciones Crear (`SYS_CREATE_NODE`), Leer (`SYS_READ_FILE`), Modificar (`SYS_WRITE_FILE`), Renombrar (`SYS_RENAME_NODE`) y Eliminar (`SYS_DELETE_NODE`). | Asigna o libera bloques según el tamaño en bytes del archivo, actualiza enlaces en `FAT` o `Inodos` y emite peticiones de lectura/escritura física al `IO_SERVER` vía IPC. | Actualización en vivo del explorador de archivos, visor de contenido y mapa de bloques. | Cada lectura/escritura de archivo genera automáticamente una solicitud `SYS_IO_DISK_REQ` hacia `DeviceDriver`. |
-| **RF-20** | 2.4 E/S | Parametrización Geométrica de Disco Magnético/SSD (`DiskGeometry`) | Número de cilindros, pistas por cilindro, sectores por pista y velocidad de rotación (RPM). | Modela la geometría física del disco y valida que toda petición apunte a un cilindro válido $[0, C_{max}-1]$. | Configuración geométrica activa en `DeviceDriver`. | Encapsulado en `IO_SERVER`; el resto del sistema opera con rutas o bloques lógicos. |
-| **RF-21** | 2.4 E/S | Planificación de Brazo de Disco (`FCFS`, `SSTF`, `SCAN`, `C-SCAN`) | Cola de peticiones de cilindros (`pendingDiskQueue`), cilindro actual del cabezal y algoritmo elegido. | Ordena y atiende las peticiones según **FCFS** (orden de llegada), **SSTF** (menor distancia al cabezal actual), **SCAN** (elevador ida y vuelta) o **C-SCAN** (barrido circular ascendente). | Gráfica cartesiana en tiempo real del recorrido del cabezal y distancia total (`totalSeekDistance`). | Permite tanto avance tick a tick como ejecución comparativa de lote completo. |
-| **RF-22** | 2.4 E/S | Canal DMA (`DMAController`) e Interrupciones de Hardware (`IRQ_DMA_DONE`) | Solicitud de transferencia de bloque entre disco y memoria RAM. | El `DMAController` transfiere datos hacia la RAM en ticks de reloj **sin ocupar la CPU** (que sigue ejecutando otros procesos listos). Al terminar, dispara `IRQ_DMA_DONE` al `Kernel`. | Monitor de estado DMA (`IDLE`, `TRANSFERRING`, `IRQ_ASSERTED`) y despertar automático del proceso (`BLOCKED -> READY`). | Demuestra concurrencia real entre transferencia física DMA y ejecución de instrucciones en CPU. |
-| **RF-23** | 2.4 E/S | Interfaces de Red Simuladas mediante Sockets (`TX` / `RX`) | Socket origen, puerto destino y payload del paquete de red (`SYS_NET_SEND`). | Encola el paquete con cabeceras simuladas en el buffer de salida (`txBuffer`) y lo transfiere en el ciclo de E/S al buffer de entrada (`rxBuffer`) del socket receptor. | Visualización de paquetes en tránsito y entregados en los buffers `TX` y `RX` de los sockets. | Gestionado por `DeviceDriver` mediante llamadas IPC de red entre procesos. |
-| **RF-24** | Persistencia | Persistencia Relacional/NoSQL en `LocalStorage` e `IndexedDB` | Estado actual de usuarios, configuración, árbol FS, tablas FAT/Inodos, disco y logs de seguridad. | `PersistenceStore` serializa y guarda instantáneas automáticas en `LocalStorage` e `IndexedDB`, permitiendo restaurar al recargar o exportar/importar JSON. | Estado persistente entre sesiones del navegador y descarga de snapshot JSON. | Segrega el almacenamiento de auditoría para garantizar su preservación tras recargas. |
-| **RF-25** | 2.5 Seguridad | Autenticación y Gestión de Perfiles (`ROOT`, `STANDARD`, `GUEST`) | Selección o login de usuario (`root`, `std_user`, `guest`) con contraseña (`SYS_AUTH_LOGIN`). | Verifica credenciales en el catálogo `UserAccount`, actualiza la sesión activa y asigna rol, `UID` y cuota de memoria. | Cambio de perfil activo en la barra global y registro `AUTH_LOGIN_SUCCESS` / `FAILED`. | Cada `IPCMessage` emitido por la UI o procesos lleva adjunto el `authContext` del perfil activo. |
-| **RF-26** | 2.5 Seguridad | Control de Acceso sobre Procesos y Cuotas (`ACL`) | Solicitudes `SYS_FORK` y `SYS_KILL` evaluadas según el rol del emisor. | Impide que `GUEST` mate procesos (`SYS_KILL`) o cree procesos mayores a su cuota (`128 KB`). | Autorización o rechazo IPC inmediato con causa detallada. | Validado en el hook pre-despacho del `IPCBus` antes de tocar `ProcessManager`. |
-| **RF-27** | 2.5 Seguridad | Protección de Fronteras de Memoria (`Base/Límite` y Espacio de Kernel) | Solicitud de acceso a dirección de memoria (`SYS_MEM_ACCESS`) o prueba de intrusión. | Verifica que ningún proceso acceda a la región del Microkernel (`< 128 KB`) ni fuera de su intervalo `[baseAddress, limitAddress)`. Si infringe, emite `TRAP_SIGSEGV`. | Terminación inmediata del proceso infractor y alerta crítica en la consola de seguridad. | Simula la protección hardware MMU/Base+Límite coordinada entre `MemoryManager`, `SecurityController` y `Kernel`. |
-| **RF-28** | 2.5 Seguridad | Evaluación de Matriz ACL y Permisos `rwx` en el Sistema de Archivos | Operaciones de lectura, escritura, creación, renombrado o borrado sobre rutas del FS. | Verifica la matriz ACL: `ROOT` posee control total; `STANDARD` tiene `rwx` en `/home` y solo lectura en `/etc`; `GUEST` está restringido a lectura (`r-x`) en `/pub` y `/home`, bloqueando toda escritura o lectura de `/etc`. | Rechazo `REJECTED` en el bus IPC ante violaciones `rwx` y preservación intacta del nodo. | Ninguna mutación llega a `FileManager` si `SecurityController` deniega el permiso. |
+| **RF-12** | 2.1 Procesos | Prevención de Interbloqueos con Algoritmo del Banquero | Matrices `Allocation`, `Max`, vector `Available`, solicitud `Request` de un proceso $P_i$. | Calcula $Need = Max - Allocation$, valida $Request \le Need$ y $Request \le Available$, simula asignación provisoria y busca secuencia segura $\langle P_{s_1}, \dots, P_{s_n} \rangle$. | Veredicto `SAFE` (con secuencia segura) o `UNSAFE` (rollback preventivo), además de liberación `BANKER_RELEASE`. | Impide interbloqueos antes de comprometer recursos compartidos entre procesos. |
+| **RF-13** | 2.1 Procesos | Métricas de Rendimiento y Overhead de Conmutación | Historial `cpuTimeline`, ticks en `CONTEXT_SWITCHING` y tiempos de espera ($W_t$). | Calcula el tiempo de espera acumulado por proceso y los ticks invertidos en cambios de contexto ($T_{cs}$). | Indicadores en tiempo real de conmutaciones de CPU y ticks de penalización. | Coherencia exacta entre el parámetro $T_{cs}$ del `Kernel` y las pausas de conmutación en CPU. |
+| **RF-14** | 2.2 Memoria | Esquema de Memoria Estática (Particiones Fijas) | Selección de modo `STATIC_FIXED` y solicitud $(PID, M_{req})$. | Administra particiones fijas (`128, 256, 128, 256, 128 KB` + `128 KB` Kernel); bloquea cambio de esquema (`ERR_SCHEME_CHANGE_BLOCKED`) si hay procesos ocupando RAM. | Partición fija asignada y cálculo de su fragmentación interna ($S_{part} - M_{req}$). | Gestionado por `MemoryManager` tras recibir `SYS_ALLOC` vía IPC y verificado por `verifyInvariants()`. |
+| **RF-15** | 2.2 Memoria | Esquema de Memoria Dinámica (`First-Fit`, `Best-Fit`, `Worst-Fit`) | Selección de modo `DYNAMIC_VARIABLE`, algoritmo y solicitud $(PID, M_{req})$. | Selecciona el hueco libre según la política activa, divide el bloque (*Splitting*) ajustándolo a $M_{req}$ y fusiona huecos libres adyacentes (*Coalescing*) al liberar. | Mapa dinámico de bloques RAM actualizado, consulta `MEM_QUERY_REGION` para DMA y publicación `IPC_MEM_STATUS_REPORT`. | En modo dinámico las particiones se crean del tamaño exacto solicitado (`FI = 0 KB`). |
+| **RF-16** | 2.2 Memoria | Análisis Matemático y Gráfico de Fragmentación Interna y Externa | Mapa actual de particiones ocupadas y libres en `MemoryManager`. | Calcula $FI = \sum (S_i - M_{req,i})$, $FE = \max(0, M_{free} - M_{max\_hole})$ y evalúa `hasCriticalExternalFragmentation` frente a `lastFailedReqKB`. | Objeto inmutable `FragmentationReport` emitido vía `IPC_MEM_STATUS_REPORT` hacia `UI_MONITOR`. | Distingue rigurosamente entre Fragmentación Interna y Externa en ambos esquemas. |
+| **RF-17** | 2.3 Archivos | Estructura Jerárquica de Directorios y Metadatos (`FSNode`) | Ruta (`/`, `/bin`, `/etc`, `/home`, `/pub`), propietario, permisos `rwx` / octales y contenido. | Mantiene el árbol `FSNode`, rechaza nombres reservados (`.` / `..`) y valida consistencia árbol-tablas mediante `fsck()`. | Árbol interactivo de directorios y panel de metadatos en la interfaz web. | Ningún proceso muta nodos directamente; toda operación se solicita a `FS_SERVER` vía IPC. |
+| **RF-18** | 2.3 Archivos | Formateo Parametrizable del Sistema de Archivos (`FAT` vs. `Inodos`) | Tipo de formato (`FAT` o `INODES`) y tamaño de bloque/cluster (`512 B`, `1024 B`, `4096 B`). | Reinicializa `fatTable` o `inodeTable` y recrea el árbol base; al restaurar snapshots normaliza formatos previos y ejecuta `fsck()` antes de montar. | Volumen formateado y visualización inmediata de la tabla FAT o tabla de Inodos. | Requiere rol `ROOT` validado por `SecurityController` antes de permitir `SYS_FORMAT_FS`. |
+| **RF-19** | 2.3 Archivos | Operaciones CRUD de Archivos y Directorios | Operaciones `SYS_CREATE_NODE`, `SYS_READ_FILE`, `SYS_WRITE_FILE`, `SYS_RENAME_NODE`, `SYS_DELETE_NODE`. | Asigna o libera bloques según el tamaño en bytes y emite peticiones físicas al `IO_SERVER` usando el protocolo `logicalBlock` / `blockSizeBytes` / `byteCount` / `data`. | Actualización en vivo del explorador, visor de contenido y mapa de bloques. | Cada lectura/escritura genera una solicitud `SYS_IO_DISK_REQ` hacia `DeviceDriver`. |
+| **RF-20** | 2.4 E/S | Parametrización Geométrica de Disco (`DiskGeometry`) | Cilindros, pistas por cilindro, sectores por pista, tamaño de sector y RPM. | Modela la geometría física con conversión biyectiva `lbaToCHS()` / `chsToLBA()`, valida rangos (`-EINVAL` + `IRQ_DISK_ERROR`) y descarta `sectorTable` si cambia la geometría. | Configuración geométrica activa y tabla de sectores con `checksum_crc32` en `DeviceDriver`. | Encapsulado en `IO_SERVER`; el resto del sistema opera con bloques lógicos o rutas. |
+| **RF-21** | 2.4 E/S | Planificación de Brazo de Disco (`FCFS`, `SSTF`, `SCAN`, `C-SCAN`) | Cola de peticiones (`requestQueue`), cilindro actual, dirección (`UP`/`DOWN`) y algoritmo. | Ordena y atiende según **FCFS**, **SSTF**, **SCAN** o **C-SCAN** y permite comparación de algoritmos (`IO_COMPARE_ALGORITHMS`). | Gráfica cartesiana en tiempo real del recorrido del cabezal y distancia total (`totalSeekDistance`). | Permite avance tick a tick o ejecución comparativa de lote completo (`EXEC_DISK_BATCH`). |
+| **RF-22** | 2.4 E/S | Canal DMA (`DMAController`) e Interrupciones (`IRQ_DMA_DONE` / `IRQ_DMA_FAULT`) | Solicitud de transferencia entre disco y memoria RAM de un `PID`. | Consulta límites reales mediante `MEM_QUERY_REGION` a `MEMORY_SERVER`; si el `PID` es inválido aborta con `DMA_MEM_FAULT` e `IRQ_DMA_FAULT`. Si es válido transfiere sin ocupar la CPU y verifica `crc32` al leer. | Monitor de estado DMA (`IDLE`, `TRANSFERRING`, `IRQ_ASSERTED`) y despertar automático (`BLOCKED -> READY`). | Demuestra concurrencia real entre transferencia DMA y ejecución en CPU sin acoplar servidores. |
+| **RF-23** | 2.4 E/S | Interfaces de Red Simuladas mediante Sockets (`TX` / `RX`) | Socket origen/destino, puerto (`SYS_NET_BIND`, `SYS_NET_CLOSE`) y payload (`SYS_NET_SEND`, `SYS_NET_RECV`). | Fragmenta mensajes largos según `mtuBytes` con `crc32` por fragmento, reensambla al recibir y rechaza puertos sin escucha (`-ECONNREFUSED`) o inválidos (`-EINVAL`). | Visualización de paquetes fragmentados/reensamblados en los buffers `TX` y `RX`. | Gestionado por `DeviceDriver` mediante llamadas IPC de red entre procesos. |
+| **RF-24** | Persistencia | Persistencia Híbrida en `LocalStorage` e `IndexedDB` | Estado de usuarios, configuración, árbol FS, tablas FAT/Inodos, `disk_sectors` y logs de seguridad. | `PersistenceStore` guarda estado ligero y `DISK_CONFIGS` en `LocalStorage`, y almacena el snapshot completo (incluidos sectores con `crc32`) en `IndexedDB`. | Estado persistente entre recargas del navegador y exportación/importación JSON. | Al importar FS ejecuta `fsck()`; si detecta corrupción rechaza el montaje. |
+| **RF-25** | 2.5 Seguridad | Autenticación y Gestión de Perfiles (`ROOT`, `STANDARD`, `GUEST`) | Selección o login de usuario (`root`, `std_user`, `guest`) con contraseña (`SYS_AUTH_LOGIN`). | Verifica credenciales en `UserAccount`, actualiza la sesión activa y asigna rol, `UID` y cuota de memoria. | Cambio de perfil activo en la barra global y registro `AUTH_LOGIN_SUCCESS` / `FAILED`. | Cada `IPCMessage` emitido por la UI o procesos lleva adjunto el `authContext` del perfil activo. |
+| **RF-26** | 2.5 Seguridad | Control de Acceso sobre Procesos, Cuotas y Disco (`ACL`) | Solicitudes `SYS_FORK`, `SYS_KILL`, `EXEC_DISK_BATCH` y `SYS_IO_DISK_REQ` según rol. | Impide que `GUEST` mate procesos (`SYS_KILL`), supere su cuota (`128 KB`) o encole E/S directa de disco (`ACL_IO_VIOLATION`, excepto vía `FS_SERVER`). | Autorización o rechazo IPC inmediato con causa detallada. | Validado en el hook pre-despacho del `IPCBus` antes de tocar el servidor destino. |
+| **RF-27** | 2.5 Seguridad | Protección de Fronteras de Memoria (`Base/Límite` y Espacio de Kernel) | Solicitud `SYS_MEM_ACCESS` o transferencia DMA fuera de rango. | Verifica que ningún proceso acceda a `< 128 KB` ni fuera de `[baseAddress, limitAddress)`. Si infringe, emite `TRAP_SIGSEGV` o `DMA_MEMORY_VIOLATION`. | Terminación o aborto inmediato y alerta crítica en la consola de seguridad. | Simula la protección MMU coordinada entre `MemoryManager`, `DeviceDriver`, `SecurityController` y `Kernel`. |
+| **RF-28** | 2.5 Seguridad | Evaluación de Matriz ACL y Permisos `rwx` en el Sistema de Archivos | Operaciones CRUD sobre rutas del FS. | `ROOT` posee control total; `STANDARD` tiene `rwx` en `/home` y solo lectura en `/etc`; `GUEST` está limitado a lectura en `/pub` y `/home`, bloqueando escritura o lectura de `/etc`. | Rechazo `REJECTED` en el bus IPC ante violaciones `rwx` y preservación intacta del nodo. | Ninguna mutación llega a `FileManager` si `SecurityController` deniega el permiso. |
 | **RF-29** | 2.5 Seguridad | Detección de Escalamiento de Privilegios Fallido | Intento de un usuario no-Root de formatear el FS (`SYS_FORMAT_FS`), reprogramar el disco o ejecutar `setuid(0)`. | Intercepta la llamada privilegiada, la bloquea antes de su ejecución y la clasifica como `PRIVILEGE_ESCALATION_FAILED` con severidad `CRITICAL`. | Bloqueo de la operación y alerta roja en la consola de auditoría. | Protege las operaciones críticas de administración del Minikernel. |
-| **RF-30** | 2.5 Seguridad | Registro Inmutable de Auditoría Forense (`SecurityAuditLog`) | Todo evento de autenticación, acceso denegado, violación de memoria o escalamiento fallido. | Crea objetos congelados (`Object.freeze`) con número de secuencia, tick de reloj, severidad (`INFO`, `WARNING`, `CRITICAL`) y hash encadenado FNV/SHA (`prevHash -> hash`). | Bitácora forense en tiempo real en la Consola de Seguridad y Terminal Web. | Los registros de `SecurityAuditLog` son inmutables (*Append-Only*) durante la simulación. |
+| **RF-30** | 2.5 Seguridad | Registro Inmutable de Auditoría Forense (`SecurityAuditLog`) | Eventos de autenticación, acceso denegado, `TRAP_SIGSEGV`, `DMA_MEMORY_VIOLATION` o escalamiento fallido. | Crea objetos congelados (`Object.freeze`) con secuencia, tick, severidad (`INFO`, `WARNING`, `CRITICAL`) y hash encadenado (`prevHash -> hash`). | Bitácora forense en tiempo real en la Consola de Seguridad y Terminal Web. | Los registros de `SecurityAuditLog` son inmutables (*Append-Only*) durante la simulación. |
 
 ---
 
@@ -96,23 +104,23 @@ La Tabla I especifica los **30 Requerimientos Funcionales (`RF-01` a `RF-30`)** 
 | Código | Nombre | Especificación Técnica y Restricción de Arquitectura Minikernel |
 | :--- | :--- | :--- |
 | **RNF-01** | Desacoplamiento Microkernel Estricto | Cero referencias directas entre servidores (`ProcessManager`, `MemoryManager`, `FileManager`, `DeviceDriver`, `SecurityController`); 100% de comunicación vía `Kernel.sendIPC(IPCMessage)`. |
-| **RNF-02** | Determinismo Secuencial por Tick | Ejecución determinista del ciclo de reloj: `1. Arbitraje IRQ` $\rightarrow$ `2. Avance DMA/Disco` $\rightarrow$ `3. Overhead Context Switch` $\rightarrow$ `4. Planificación y Ejecución CPU`. |
-| **RNF-03** | Observabilidad Reactiva en Tiempo Real | Actualización sincrónica de los 5 paneles interactivos y del monitor del Bus IPC en cada tick o syscall sin recargar la página. |
-| **RNF-04** | Fidelidad Matemática de Algoritmos | Cálculo exacto de espera/retorno en planificación, estado seguro en el Algoritmo del Banquero ($Need = Max - Allocation$), fragmentación interna/externa y distancia de cabezal de disco. |
-| **RNF-05** | Aislamiento de Espacio de Direcciones | Reserva estricta de los primeros `128 KB` de RAM física para el Microkernel y validación de límites por partición de proceso. |
-| **RNF-06** | Integridad de Invariantes de Recursos | La suma de particiones y huecos libres en modo dinámico siempre iguala la memoria de usuario (`896 KB`) más el espacio de Kernel (`128 KB` = `1024 KB`). |
-| **RNF-07** | Coherencia entre Árbol FS y Tablas de Bloques | Toda creación, modificación o eliminación de un archivo actualiza atómicamente tanto el nodo `FSNode` como la tabla `FAT` o de `Inodos`. |
+| **RNF-02** | Determinismo Secuencial por Tick | Ejecución determinista del ciclo de reloj: `1. Arbitraje IRQ` $\rightarrow$ `2. Avance DMA/Disco/Sockets` $\rightarrow$ `3. Overhead Context Switch` $\rightarrow$ `4. Planificación y Ejecución CPU`. |
+| **RNF-03** | Observabilidad Reactiva en Tiempo Real | Actualización sincrónica de los 5 paneles Adwaita Dark, la gráfica Gantt (`cpuTimeline`) y el monitor IPC mediante suscripción a `UI_MONITOR` sin recargar la página. |
+| **RNF-04** | Fidelidad Matemática de Algoritmos | Cálculo exacto de espera/retorno, estado seguro en Banquero ($Need = Max - Allocation$), fragmentación interna/externa, distancia de cabezal (`FCFS: 276`, `SSTF: 162`, `SCAN: 314`, `C-SCAN: 382` para la muestra de prueba) y `crc32`. |
+| **RNF-05** | Aislamiento de Espacio de Direcciones | Reserva estricta de los primeros `128 KB` de RAM física para el Microkernel y validación de límites por partición tanto en CPU como en transferencias DMA (`MEM_QUERY_REGION`). |
+| **RNF-06** | Integridad de Invariantes de Recursos | Verificación en tiempo de ejecución mediante `MemoryManager.verifyInvariants()`: suma de particiones igual a `1024 KB`, continuidad sin huecos ni solapes, tamaños positivos y unicidad de `PID`. |
+| **RNF-07** | Coherencia entre Árbol FS y Tablas de Bloques | Toda operación CRUD actualiza atómicamente `FSNode` y `FAT`/`Inodos`, respaldada por `fsck()` previo al montaje de snapshots restaurados. |
 | **RNF-08** | Concurrencia Asíncrona de Canal DMA | El controlador DMA transfiere sectores a RAM mientras la CPU principal continúa ejecutando otros procesos de la `Ready Queue`. |
-| **RNF-09** | Persistencia Resiliente Multi-Motor | Almacenamiento automático en `LocalStorage` e `IndexedDB` con soporte de exportación de instantáneas JSON y restauración a estado de fábrica. |
+| **RNF-09** | Persistencia Resiliente Multi-Motor | Almacenamiento automático híbrido en `LocalStorage` e `IndexedDB` con exportación/importación JSON y restauración a estado de fábrica. |
 | **RNF-10** | Mediación Completa Zero-Trust (ACL) | Toda llamada al sistema originada por un usuario o proceso atraviesa el validador ACL del `SecurityController` antes de llegar al servidor destino. |
 | **RNF-11** | Inmutabilidad Criptográfica de Auditoría | Cada entrada `SecurityAuditLog` se sella con `Object.freeze()` y encadena el hash hexadecimal del registro previo (`prevHash`). |
-| **RNF-12** | Verificación Cruzada Cero Inconsistencias | Correspondencia 1:1 entre los requerimientos, los 10 Casos de Uso, los 10 Diagramas de Actividad, el Diagrama de Clases UML y el código fuente JavaScript/ES6. |
+| **RNF-12** | Verificación Cruzada Cero Inconsistencias | Correspondencia 1:1 verificada automáticamente por `tests/verify_minikernel.js` entre requerimientos, casos de uso, diagramas y código fuente ES6. |
 
 ---
 
 ## III. ESPECIFICACIÓN DE LOS 10 CASOS DE USO Y DIAGRAMAS DE ACTIVIDAD UML
 
-En cumplimiento de la Sección 3 de la Guía de Proyecto, a continuación se documentan formalmente los **10 Casos de Uso principales (`CU-01` a `CU-10`)** cubriendo el núcleo y los 5 módulos, seguidos inmediatamente por su respectivo **Diagrama de Actividad UML** formal.
+A continuación se documentan los **10 Casos de Uso principales (`CU-01` a `CU-10`)** y sus respectivos **Diagramas de Actividad UML**, actualizados con las rutas reales de excepción, interrupción y telemetría implementadas.
 
 ---
 
@@ -121,12 +129,12 @@ En cumplimiento de la Sección 3 de la Guía de Proyecto, a continuación se doc
 | Campo | Especificación |
 | :--- | :--- |
 | **ID / Nombre** | `CU-01`: Despachar Mensaje IPC y Syscall entre Módulos Desacoplados |
-| **Actores** | Proceso de Usuario / Módulo Emisor, `Kernel`, `IPCBus`, `SecurityController`, Servidor Receptor. |
+| **Actores** | Proceso de Usuario / Módulo Emisor, `Kernel`, `IPCBus`, `SecurityController`, Servidor Receptor (incluyendo `UI_MONITOR`). |
 | **Módulo** | Núcleo Mínimo (Minikernel) e IPC (`RF-03`, `RF-04`, `RF-06`). |
-| **Precondiciones** | El `Kernel` está inicializado y los 5 servidores han registrado sus endpoints en `IPCBus`. |
+| **Precondiciones** | El `Kernel` está inicializado y los servidores más `UI_MONITOR` han registrado sus endpoints en `IPCBus`. |
 | **Postcondiciones** | El `IPCMessage` es validado por ACL, procesado por el servidor destino y registrado en el historial con estado `SUCCESS` o `REJECTED`. |
 | **Flujo Principal** | 1. El emisor invoca `Kernel.sendIPC({ sender, receiver, action, payload })`.<br>2. El `Kernel` instancia un `IPCMessage` con `id` único, `tick` actual y `authContext` de la sesión activa.<br>3. El `IPCBus` intercepta el mensaje y ejecuta el hook `securityGuard(message)` ante el `SecurityController`.<br>4. El `SecurityController` autoriza la operación según la Matriz ACL.<br>5. El `IPCBus` marca el mensaje como `ACCEPTED` y ejecuta el handler registrado del `receiver`.<br>6. El servidor destino procesa el `payload` de forma desacoplada y retorna la respuesta.<br>7. El `IPCBus` marca el mensaje como `SUCCESS`, lo inserta en el historial y notifica a la UI. |
-| **Flujos Alternos / Excepciones** | **EX-01 (Rechazo ACL):** Si `SecurityController` deniega el permiso, `IPCBus` marca el mensaje `REJECTED`, registra un `SecurityAuditLog` y aborta el envío.<br>**EX-02 (Excepción en Servidor):** Si el servidor lanza un error (ej. disco lleno o sin memoria), el mensaje pasa a `REJECTED` con la causa exacta en `errorReason`. |
+| **Flujos Alternos / Excepciones** | **EX-01 (Rechazo ACL):** Si `SecurityController` deniega el permiso, `IPCBus` marca el mensaje `REJECTED`, registra un `SecurityAuditLog` y aborta el envío.<br>**EX-02 (Excepción en Servidor):** Si el servidor lanza un error (`-EINVAL`, `-ECONNREFUSED`, `ERR_SCHEME_CHANGE_BLOCKED`, etc.), el mensaje pasa a `REJECTED` con la causa exacta en `errorReason`. |
 
 ```mermaid
 flowchart TD
@@ -154,33 +162,33 @@ flowchart TD
 | Campo | Especificación |
 | :--- | :--- |
 | **ID / Nombre** | `CU-02`: Ejecutar Ciclo de Reloj, Interrupción y Cambio de Contexto ($T_{cs}$) |
-| **Actores** | `SystemClock`, `Kernel`, `InterruptController`, `ProcessManager`, `DeviceDriver`. |
+| **Actores** | `SystemClock`, `Kernel`, `InterruptController`, `ProcessManager`, `DeviceDriver`, `SecurityController`. |
 | **Módulo** | Núcleo Mínimo y Módulo 2.1 Procesos (`RF-01`, `RF-02`, `RF-05`, `RF-13`). |
 | **Precondiciones** | Reloj configurado con intervalo $\Delta t$ y penalización de cambio de contexto $T_{cs} \ge 0$ ticks. |
-| **Postcondiciones** | Se atienden las IRQs pendientes, se descuenta el overhead $T_{cs}$ si hay conmutación de proceso, o el proceso activo ejecuta 1 tick de instrucción. |
-| **Flujo Principal** | 1. `SystemClock.step()` incrementa `currentTick` y dispara `Kernel.executeClockCycle(tick)`.<br>2. El `Kernel` revisa `InterruptController.hasPendingIRQs()` y ejecuta las rutinas ISR por orden de prioridad.<br>3. El `Kernel` envía `IO_CLOCK_TICK` vía IPC al `IO_SERVER` para avanzar transferencias DMA y disco.<br>4. El `Kernel` verifica si `remainingContextSwitchTicks > 0`; si no, envía `PROC_CLOCK_TICK` al `PROCESS_SERVER`.<br>5. Si `PROCESS_SERVER` reporta `contextSwitchRequired: true`, el `Kernel` incrementa `totalContextSwitches`, conmuta a modo `CONTEXT_SWITCHING` durante $T_{cs}$ ticks y al finalizar restaura los registros (`PC`, `SP`, `Acc`) del nuevo `PCB`. |
-| **Flujos Alternos / Excepciones** | **FA-01 (Continúa el mismo proceso):** Si `contextSwitchRequired == false`, el `Kernel` actualiza los registros visibles (`PC`, `SP`, `Acc`) en modo `USER_RUNNING` sin penalización.<br>**FA-02 (Cola de listos vacía):** Si no hay procesos listos ni en ejecución, la CPU permanece en estado `IDLE`. |
+| **Postcondiciones** | Se atienden las IRQs pendientes, se descuenta el overhead $T_{cs}$ si hay conmutación, se actualiza `cpuTimeline` y el proceso activo ejecuta 1 tick. |
+| **Flujo Principal** | 1. `SystemClock.step()` incrementa `currentTick` y dispara `Kernel.executeClockCycle(tick)`.<br>2. El `Kernel` revisa `InterruptController.hasPendingIRQs()` y ejecuta las rutinas ISR por prioridad (despertando procesos vía `IPC_IO_WAKEUP`, confirmando `IPC_IO_COMPLETED` a `IO_SERVER` o reportando `SEC_REPORT_DMA_FAULT`).<br>3. El `Kernel` envía `IO_CLOCK_TICK` vía IPC al `IO_SERVER` para avanzar transferencias DMA, disco y buffers de red.<br>4. El `Kernel` verifica si `remainingContextSwitchTicks > 0`; si no, envía `PROC_CLOCK_TICK` al `PROCESS_SERVER` y registra el tick en `cpuTimeline` (`RUN`, `CS` o `IDLE`).<br>5. Si `PROCESS_SERVER` reporta `contextSwitchRequired: true`, el `Kernel` incrementa `totalContextSwitches`, conmuta a `CONTEXT_SWITCHING` durante $T_{cs}$ ticks y al finalizar restaura `PC`, `SP` y `Acc` del nuevo `PCB`. |
+| **Flujos Alternos / Excepciones** | **FA-01 (Continúa el mismo proceso):** Si `contextSwitchRequired == false`, el `Kernel` actualiza los registros visibles (`PC`, `SP`, `Acc`) en modo `USER_RUNNING` sin penalización.<br>**FA-02 (Cola de listos vacía):** Si no hay procesos listos ni en ejecución, la CPU permanece en estado `IDLE` y se registra en `cpuTimeline`. |
 
 ```mermaid
 flowchart TD
     Start(["Inicio CU-02: Pulso de SystemClock (tick++)"]) --> CheckIRQ{"¿Hay interrupciones pendientes en InterruptController?"}
-    CheckIRQ -- "Sí" --> HandleISR["Extraer IRQ de mayor prioridad, pasar CPU a KERNEL_ISR y ejecutar rutina ISR"]
+    CheckIRQ -- "Sí" --> HandleISR["Extraer IRQ de mayor prioridad, pasar CPU a KERNEL_ISR y ejecutar ISR (Wakeup / IO_COMPLETED / DMA_FAULT)"]
     HandleISR --> CheckIRQ
-    CheckIRQ -- "No" --> StepIO["Enviar IPC IO_CLOCK_TICK a IO_SERVER (Avance autónomo de DMA y Disco)"]
+    CheckIRQ -- "No" --> StepIO["Enviar IPC IO_CLOCK_TICK a IO_SERVER (Avance autónomo de DMA, Disco y Red)"]
     StepIO --> CheckCSActive{"¿remainingContextSwitchTicks > 0?"}
-    CheckCSActive -- "Sí (Overhead T_cs en curso)" --> ConsumeCS["Mantener CPU en CONTEXT_SWITCHING, decrementar remainingContextSwitchTicks-- y sumar overhead"]
+    CheckCSActive -- "Sí (Overhead T_cs en curso)" --> ConsumeCS["Registrar CS en cpuTimeline, mantener CONTEXT_SWITCHING y decrementar remainingContextSwitchTicks--"]
     ConsumeCS --> DoneCS{"¿remainingContextSwitchTicks llegó a 0?"}
     DoneCS -- "Sí" --> RestorePCB["Enviar IPC PROC_FINISH_CONTEXT_SWITCH, cargar PC/SP/Acc del nuevo PCB y pasar a USER_RUNNING"]
     DoneCS -- "No" --> EndTick(["Fin del Tick de Reloj"])
     CheckCSActive -- "No" --> EvalSched["Enviar IPC PROC_CLOCK_TICK a PROCESS_SERVER"]
     EvalSched --> NeedCS{"¿Planificador solicita Cambio de Contexto?"}
-    NeedCS -- "Sí" --> InitCS["Incrementar totalContextSwitches y aplicar penalización T_cs ticks (Guardar PCB saliente)"]
+    NeedCS -- "Sí" --> InitCS["Registrar en cpuTimeline, incrementar totalContextSwitches y aplicar penalización T_cs ticks"]
     InitCS --> RestoreOrWait{"¿T_cs completado en este tick?"}
     RestoreOrWait -- "Sí" --> RestorePCB
     RestoreOrWait -- "No" --> EndTick
     NeedCS -- "No (FA-01 / FA-02)" --> HasActive{"¿Existe proceso activo en RUNNING?"}
-    HasActive -- "Sí" --> UpdateRegs["Reflejar registros PC, SP, Acc actualizados en modo USER_RUNNING"]
-    HasActive -- "No" --> SetIdle["Establecer CPU en modo IDLE"]
+    HasActive -- "Sí" --> UpdateRegs["Registrar RUN en cpuTimeline y reflejar PC, SP, Acc en USER_RUNNING"]
+    HasActive -- "No" --> SetIdle["Registrar IDLE en cpuTimeline y establecer CPU en IDLE"]
     RestorePCB --> EndTick
     UpdateRegs --> EndTick
     SetIdle --> EndTick
@@ -254,66 +262,73 @@ flowchart TD
 
 ---
 
-### E. `CU-05`: Asignar y Liberar Memoria RAM (`Estática`/`Dinámica`) y Calcular Fragmentación
+### E. `CU-05`: Asignar, Consultar y Liberar Memoria RAM (`Estática`/`Dinámica`) y Reportar Fragmentación
 
 | Campo | Especificación |
 | :--- | :--- |
-| **ID / Nombre** | `CU-05`: Asignar y Liberar Memoria RAM (`First-Fit`, `Best-Fit`, `Worst-Fit`) y Calcular Fragmentación |
-| **Actores** | `ProcessManager` / Usuario, `MemoryManager`. |
+| **ID / Nombre** | `CU-05`: Asignar, Consultar y Liberar Memoria RAM (`First-Fit`, `Best-Fit`, `Worst-Fit`) y Publicar Fragmentación |
+| **Actores** | `ProcessManager`, `DeviceDriver` (vía `MEM_QUERY_REGION`), Usuario, `MemoryManager`, `UI_MONITOR`. |
 | **Módulo** | Módulo 2.2 Administración de Memoria (`RF-14`, `RF-15`, `RF-16`). |
 | **Precondiciones** | `MemoryManager` inicializado con `1024 KB` totales (`128 KB` reservados para el Kernel y `896 KB` para procesos de usuario). |
-| **Postcondiciones** | Se adjudica o libera la partición solicitada, ejecutando división (*Splitting*) o fusión de huecos (*Coalescing*) en modo dinámico, y se actualiza `FragmentationReport`. |
-| **Flujo Principal** | 1. `MemoryManager` recibe `SYS_ALLOC(pid, processName, sizeKB)`.<br>2. Filtra las particiones libres con `sizeKB >= reqKB`.<br>3. Selecciona la partición según `FIRST_FIT` (primer hueco), `BEST_FIT` (menor residuo) o `WORST_FIT` (mayor residuo).<br>4. En `STATIC_FIXED` ocupa la partición fija completa y reporta fragmentación interna ($S_{part} - M_{req}$). En `DYNAMIC_VARIABLE` divide el bloque al tamaño exacto $M_{req}$ y crea un hueco libre con el remanente.<br>5. Recalcula la Fragmentación Interna y Externa en `calculateFragmentation()`. |
-| **Flujos Alternos / Excepciones** | **FA-01 (Liberación y Coalescing):** Al recibir `SYS_FREE(pid)`, libera el bloque y fusiona bloques libres contiguos en modo dinámico.<br>**EX-01 (`ERR_EXTERNAL_FRAGMENTATION`):** Si la memoria libre total es $\ge M_{req}$ pero ningún bloque contiguo alcanza $M_{req}$, reporta fallo por fragmentación externa. |
+| **Postcondiciones** | Se adjudica, consulta o libera la partición solicitada, se verifican invariantes (`verifyInvariants()`) y se publica `IPC_MEM_STATUS_REPORT` hacia `UI_MONITOR`. |
+| **Flujo Principal** | 1. `MemoryManager` recibe `SYS_ALLOC(pid, processName, sizeKB)` y valida que `sizeKB > 0` y que el `pid` no posea ya una partición.<br>2. Filtra las particiones libres con `sizeKB >= reqKB`.<br>3. Selecciona la partición según `FIRST_FIT`, `BEST_FIT` o `WORST_FIT`.<br>4. En `STATIC_FIXED` ocupa la partición fija completa y reporta fragmentación interna ($S_{part} - M_{req}$). En `DYNAMIC_VARIABLE` divide el bloque al tamaño exacto $M_{req}$ y crea un hueco libre con el remanente.<br>5. Ejecuta `verifyInvariants()`, recalcula `FragmentationReport` y emite `IPC_MEM_STATUS_REPORT` al endpoint `UI_MONITOR`. |
+| **Flujos Alternos / Excepciones** | **FA-01 (Liberación y Coalescing):** Al recibir `SYS_FREE(pid)`, libera el bloque, fusiona bloques libres adyacentes en modo dinámico y publica el nuevo estado.<br>**FA-02 (Consulta de Región DMA):** `DeviceDriver` consulta `MEM_QUERY_REGION(pid)` antes de transferir por DMA.<br>**EX-01 (`ERR_EXTERNAL_FRAGMENTATION` / `ERR_SCHEME_CHANGE_BLOCKED`):** Si hay memoria libre suficiente no contigua, registra `lastFailedReqKB` y marca `hasCriticalExternalFragmentation = true`; si se intenta cambiar de esquema con procesos activos, lanza `ERR_SCHEME_CHANGE_BLOCKED`. |
 
 ```mermaid
 flowchart TD
-    Start(["Inicio CU-05: Solicitud IPC a MemoryManager (SYS_ALLOC / SYS_FREE)"]) --> CheckOp{"¿Tipo de operación de memoria?"}
-    CheckOp -- "SYS_ALLOC (Asignar)" --> FindHoles["Filtrar particiones de usuario libres con sizeKB >= reqKB"]
+    Start(["Inicio CU-05: Solicitud IPC a MemoryManager (SYS_ALLOC / SYS_FREE / MEM_QUERY_REGION)"]) --> CheckOp{"¿Tipo de operación de memoria?"}
+    CheckOp -- "MEM_QUERY_REGION (FA-02)" --> RetRegion["Retornar baseBytes y limitBytes del PID (o null) para validación DMA"]
+    RetRegion --> EndMem(["Fin CU-05"])
+    CheckOp -- "SYS_ALLOC (Asignar)" --> FindHoles["Validar tamaño/PID y filtrar particiones libres con sizeKB >= reqKB"]
     FindHoles --> HasHoles{"¿Existen bloques candidatos?"}
     HasHoles -- "No" --> CheckExtFrag{"¿totalFreeKB >= reqKB?"}
-    CheckExtFrag -- "Sí (EX-01)" --> RetExtFrag["Retornar ERR_EXTERNAL_FRAGMENTATION con métricas de huecos dispersos"]
-    CheckExtFrag -- "No" --> RetOOM["Retornar ERR_OUT_OF_MEMORY (Memoria física agotada)"]
-    RetExtFrag --> EndMem(["Fin CU-05"])
+    CheckExtFrag -- "Sí (EX-01)" --> RetExtFrag["Marcar hasCriticalExternalFragmentation, retornar ERR_EXTERNAL_FRAGMENTATION y publicar IPC_MEM_STATUS_REPORT"]
+    CheckExtFrag -- "No" --> RetOOM["Retornar ERR_OUT_OF_MEMORY y publicar IPC_MEM_STATUS_REPORT"]
+    RetExtFrag --> EndMem
     RetOOM --> EndMem
     HasHoles -- "Sí" --> ApplyPolicy["Aplicar algoritmo activo: First-Fit, Best-Fit o Worst-Fit"]
     ApplyPolicy --> CheckScheme{"¿Esquema de Memoria Activo?"}
     CheckScheme -- "STATIC_FIXED (Particiones Fijas)" --> OccupyFixed["Ocupar partición fija y calcular Fragmentación Interna = sizeKB - reqKB"]
     CheckScheme -- "DYNAMIC_VARIABLE (Particiones Variables)" --> SplitDyn["Ajustar bloque a reqKB y dividir remanente en nuevo hueco libre (Splitting)"]
-    OccupyFixed --> CalcMetrics["Ejecutar calculateFragmentation() (Interna KB y Externa KB / %)"]
-    SplitDyn --> CalcMetrics
-    CheckOp -- "SYS_FREE (Liberar - FA-01)" --> FreePart["Marcar partición del PID como libre y fusionar huecos adyacentes (Coalescing)"]
-    FreePart --> CalcMetrics
-    CalcMetrics --> EndMem
+    OccupyFixed --> VerifyInv["Ejecutar verifyInvariants() y publicar IPC_MEM_STATUS_REPORT a UI_MONITOR"]
+    SplitDyn --> VerifyInv
+    CheckOp -- "SYS_FREE (Liberar - FA-01)" --> FreePart["Liberar partición del PID y fusionar huecos adyacentes (Coalescing)"]
+    FreePart --> VerifyInv
+    VerifyInv --> EndMem
 ```
 
 ---
 
-### F. `CU-06`: Formatear Sistema de Archivos (`FAT` / `Inodos`) y Ejecutar Operaciones CRUD
+### F. `CU-06`: Formatear Sistema de Archivos (`FAT` / `Inodos`), Validar con `fsck()` y Ejecutar CRUD
 
 | Campo | Especificación |
 | :--- | :--- |
-| **ID / Nombre** | `CU-06`: Formatear Sistema de Archivos (`FAT` / `Inodos`) y Ejecutar Operaciones CRUD Jerárquicas |
+| **ID / Nombre** | `CU-06`: Formatear Sistema de Archivos (`FAT` / `Inodos`), Validar `fsck()` y Ejecutar CRUD Jerárquico |
 | **Actores** | Usuario Operador, `FileManager`, `DeviceDriver`, `SecurityController`. |
-| **Módulo** | Módulo 2.3 Administración de Archivos (`RF-17`, `RF-18`, `RF-19`). |
+| **Módulo** | Módulo 2.3 Administración de Archivos (`RF-17`, `RF-18`, `RF-19`, `RF-24`). |
 | **Precondiciones** | Usuario autenticado con permisos suficientes en la Matriz ACL. |
-| **Postcondiciones** | Árbol de directorios y tabla de asignación (`FAT` o `Inodos`) actualizados y sincronizados con peticiones de E/S al disco. |
-| **Flujo Principal** | 1. El usuario solicita formatear (`SYS_FORMAT_FS` con tipo `FAT`/`INODES` y tamaño de bloque) o realizar una operación CRUD (`SYS_CREATE_NODE`, `SYS_READ_FILE`, `SYS_WRITE_FILE`, `SYS_RENAME_NODE`, `SYS_DELETE_NODE`).<br>2. `SecurityController` valida los permisos `rwx` y rol del usuario en el bus IPC.<br>3. `FileManager` calcula los bloques requeridos ($\lceil \text{sizeBytes} / \text{blockSizeBytes} \rceil$), encadena los bloques en `fatTable` o crea la entrada en `inodeTable` y registra el `FSNode`.<br>4. `FileManager` envía `SYS_IO_DISK_REQ` vía IPC al `IO_SERVER` para reflejar el acceso físico en el brazo de disco. |
-| **Flujos Alternos / Excepciones** | **EX-01 (`ENOSPC`):** Si no hay suficientes bloques libres en `fatTable`, aborta la creación.<br>**EX-02 (`ENOTEMPTY` / `EPERM`):** Impide borrar directorios del sistema (`/`, `/etc`, `/home`, `/pub`) o directorios con hijos. |
+| **Postcondiciones** | Árbol de directorios y tabla de asignación (`FAT` o `Inodos`) actualizados y sincronizados con peticiones `logicalBlock` / `blockSizeBytes` hacia `DeviceDriver`. |
+| **Flujo Principal** | 1. El usuario solicita formatear (`SYS_FORMAT_FS` con tipo `FAT`/`INODES` y tamaño de bloque) o realizar una operación CRUD (`SYS_CREATE_NODE`, `SYS_READ_FILE`, `SYS_WRITE_FILE`, `SYS_RENAME_NODE`, `SYS_DELETE_NODE`).<br>2. `SecurityController` valida los permisos `rwx` y rol del usuario en el bus IPC.<br>3. `FileManager` valida nombres reservados (`.` / `..`), calcula bloques ($\lceil \text{sizeBytes} / \text{blockSizeBytes} \rceil$), actualiza `fatTable` o `inodeTable` y muta el árbol `FSNode`.<br>4. `FileManager` envía `SYS_IO_DISK_REQ` al `IO_SERVER` con `{ logicalBlock, blockSizeBytes, byteCount, data }` para reflejar el acceso físico en disco. |
+| **Flujos Alternos / Excepciones** | **FA-01 (Restauración e Importación con `fsck()`):** Al restaurar un snapshot, `FileManager` normaliza estructuras heredadas y corre `fsck()`; si detecta inconsistencias entre árbol y tablas, aborta el montaje.<br>**EX-01 (`ENOSPC`):** Si no hay suficientes bloques libres, aborta la creación.<br>**EX-02 (`ENOTEMPTY` / `EPERM` / `EINVAL`):** Impide borrar directorios del sistema (`/`, `/etc`, `/home`, `/pub`) o directorios no vacíos. |
 
 ```mermaid
 flowchart TD
     Start(["Inicio CU-06: Operación sobre el Sistema de Archivos"]) --> ValidateACL{"¿SecurityController aprueba el permiso rwx / Rol?"}
     ValidateACL -- "No" --> DenyFS["Rechazar en Bus IPC y registrar violación ACL en SecurityAuditLog"]
     DenyFS --> EndFS(["Fin CU-06"])
-    ValidateACL -- "Sí" --> CheckType{"¿Operación es Formateo o CRUD de Nodo?"}
-    CheckType -- "SYS_FORMAT_FS (Solo ROOT)" --> InitTables["Reiniciar fatTable / inodeTable con blockSizeBytes y recrear árbol raíz (/, /etc, /home, /pub)"]
+    ValidateACL -- "Sí" --> CheckType{"¿Tipo de operación FS?"}
+    CheckType -- "RESTORE_SNAPSHOT (FA-01)" --> RunFsck["Normalizar snapshot y ejecutar fsck()"]
+    RunFsck --> FsckOK{"¿fsck() reporta 0 inconsistencias?"}
+    FsckOK -- "No" --> AbortMount["Rechazar montaje del volumen por corrupción"]
+    FsckOK -- "Sí" --> EndFS
+    AbortMount --> EndFS
+    CheckType -- "SYS_FORMAT_FS (Solo ROOT)" --> InitTables["Reiniciar fatTable / inodeTable con blockSizeBytes y recrear árbol raíz"]
     InitTables --> EndFS
-    CheckType -- "CRUD (Crear / Leer / Escribir / Renombrar / Eliminar)" --> CheckSpace{"¿Hay bloques libres suficientes y ruta válida?"}
-    CheckSpace -- "No (EX-01 / EX-02)" --> ThrowFSErr["Lanzar excepción ENOSPC, EEXIST, ENOENT o ENOTEMPTY"]
+    CheckType -- "CRUD (Crear / Leer / Escribir / Renombrar / Eliminar)" --> CheckSpace{"¿Hay bloques libres suficientes y ruta/nombre válido?"}
+    CheckSpace -- "No (EX-01 / EX-02)" --> ThrowFSErr["Lanzar excepción ENOSPC, EEXIST, ENOENT, ENOTEMPTY o EINVAL"]
     ThrowFSErr --> EndFS
     CheckSpace -- "Sí" --> UpdateAlloc["Actualizar árbol FSNode y encadenamiento en Tabla FAT o Tabla de Inodos"]
-    UpdateAlloc --> TriggerDiskIO["Enviar IPC SYS_IO_DISK_REQ al Servidor de E/S (DeviceDriver)"]
+    UpdateAlloc --> TriggerDiskIO["Enviar IPC SYS_IO_DISK_REQ (logicalBlock, blockSizeBytes, byteCount, data) a IO_SERVER"]
     TriggerDiskIO --> EndFS
 ```
 
@@ -323,26 +338,32 @@ flowchart TD
 
 | Campo | Especificación |
 | :--- | :--- |
-| **ID / Nombre** | `CU-07`: Planificar Brazo de Disco (`FCFS`, `SSTF`, `SCAN`, `C-SCAN`) y Transferir Datos vía Canal DMA con Interrupción |
-| **Actores** | `FileManager` / Usuario, `DeviceDriver`, `DMAController`, `Kernel`, `ProcessManager`. |
+| **ID / Nombre** | `CU-07`: Planificar Brazo de Disco (`FCFS`, `SSTF`, `SCAN`, `C-SCAN`) y Transferir Datos vía Canal DMA con Verificación CRC-32 |
+| **Actores** | `FileManager` / Usuario, `DeviceDriver`, `DMAController`, `MemoryManager`, `Kernel`, `ProcessManager`, `SecurityController`. |
 | **Módulo** | Módulo 2.4 Administración de Entrada/Salida (`RF-20`, `RF-21`, `RF-22`). |
-| **Precondiciones** | Geometría de disco configurada y cola de solicitudes de cilindros (`pendingDiskQueue`) con peticiones pendientes. |
-| **Postcondiciones** | El cabezal se desplaza según el algoritmo elegido, el canal DMA transfiere los datos a RAM sin bloquear la CPU y al finalizar emite `IRQ_DMA_DONE` para despertar al proceso. |
-| **Flujo Principal** | 1. Se encola una petición `SYS_IO_DISK_REQ` indicando cilindro objetivo y opcionalmente bloqueando al proceso solicitante (`BLOCKED`).<br>2. `DeviceDriver.computeScheduleOrder()` ordena las peticiones según el algoritmo seleccionado (`FCFS`, `SSTF`, `SCAN` o `C-SCAN`).<br>3. El brazo se mueve al cilindro seleccionado acumulando la distancia de búsqueda (`totalSeekDistance += |target - current|`) y registrando el punto en `headHistory`.<br>4. Se inicia la transferencia en `DMAController` (`state = TRANSFERRING`) hacia la dirección RAM destino.<br>5. Al completarse los ticks de transferencia DMA, `DeviceDriver` dispara la interrupción `IRQ_DMA_DONE` al `Kernel`, cuya ISR despierta al proceso en `ProcessManager` (`BLOCKED -> READY`). |
-| **Flujos Alternos / Excepciones** | **FA-01 (Ejecución de lote comparativo):** El usuario puede disparar `EXEC_DISK_BATCH` para procesar toda la cola de cilindros de inmediato y visualizar la curva completa del algoritmo. |
+| **Precondiciones** | Geometría de disco configurada (`lbaToCHS` / `chsToLBA`) y cola de solicitudes (`requestQueue`) activa. |
+| **Postcondiciones** | El cabezal se desplaza según el algoritmo elegido, el canal DMA valida la región en RAM vía `MEM_QUERY_REGION`, transfiere con `crc32` sin bloquear la CPU y emite `IRQ_DMA_DONE` (o `IRQ_DMA_FAULT`). |
+| **Flujo Principal** | 1. Se encola `SYS_IO_DISK_REQ` indicando cilindro/CHS o `logicalBlock` (opcionalmente bloqueando al proceso con `PROC_BLOCK_IO`).<br>2. `DeviceDriver` valida el cilindro y LBA; si excede la geometría lanza `-EINVAL` y dispara `IRQ_DISK_ERROR`.<br>3. `computeScheduleOrder()` ordena las peticiones según `FCFS`, `SSTF`, `SCAN` o `C-SCAN`, desplazando el brazo y acumulando `totalSeekDistance`.<br>4. `DMAController` consulta `MEM_QUERY_REGION(pid)` en `MEMORY_SERVER` vía IPC; si la región es válida, transfiere bytes en ticks de reloj y guarda/verifica `checksum_crc32` en `sectorTable`.<br>5. Al finalizar, dispara `IRQ_DMA_DONE` al `Kernel`, cuya ISR despierta al proceso (`IPC_IO_WAKEUP`) y libera el canal DMA (`IPC_IO_COMPLETED`). |
+| **Flujos Alternos / Excepciones** | **FA-01 (Ejecución comparativa):** `EXEC_DISK_BATCH` o `IO_COMPARE_ALGORITHMS` evalúan toda la cola de cilindros.<br>**EX-01 (`DMA_MEM_FAULT`):** Si `MEM_QUERY_REGION` devuelve `null` (ej. `PID` inexistente), `DeviceDriver` aborta la transferencia, registra `DMA_MEM_FAULT` y dispara `IRQ_DMA_FAULT`, generando `DMA_MEMORY_VIOLATION` en `SecurityController`. |
 
 ```mermaid
 flowchart TD
-    Start(["Inicio CU-07: Petición de E/S en Cola de Disco"]) --> CheckBlock{"¿La petición bloquea al proceso emisor?"}
-    CheckBlock -- "Sí" --> SendBlockIPC["Enviar IPC PROC_BLOCK_IO a PROCESS_SERVER (Proceso pasa a BLOCKED)"]
-    CheckBlock -- "No" --> OrderQueue["DeviceDriver ordena cola según política activa: FCFS, SSTF, SCAN o C-SCAN"]
+    Start(["Inicio CU-07: Petición SYS_IO_DISK_REQ en Cola de Disco"]) --> ValidGeo{"¿Cilindro y LBA válidos en DiskGeometry?"}
+    ValidGeo -- "No (-EINVAL)" --> RaiseDiskErr["Disparar IRQ_DISK_ERROR y rechazar petición"]
+    RaiseDiskErr --> EndIO(["Fin CU-07"])
+    ValidGeo -- "Sí" --> CheckBlock{"¿La petición bloquea al proceso emisor?"}
+    CheckBlock -- "Sí" --> SendBlockIPC["Enviar IPC PROC_BLOCK_IO a PROCESS_SERVER (BLOCKED)"]
+    CheckBlock -- "No" --> OrderQueue["Ordenar cola según FCFS, SSTF, SCAN o C-SCAN"]
     SendBlockIPC --> OrderQueue
-    OrderQueue --> MoveArm["Mover cabezal a nextReq.cylinder y sumar |Delta Cilindros| a totalSeekDistance"]
-    MoveArm --> StartDMA["DMAController inicia transferencia directa Disco <-> RAM (CPU libre para otros procesos)"]
-    StartDMA --> WaitDMA["Completar ciclo de transferencia en el canal DMA"]
-    WaitDMA --> RaiseIRQ["Disparar interrupción de hardware IRQ_DMA_DONE hacia InterruptController del Kernel"]
-    RaiseIRQ --> WakeupProc["ISR del Kernel envía IPC_IO_WAKEUP a PROCESS_SERVER (Proceso pasa de BLOCKED a READY)"]
-    WakeupProc --> EndIO(["Fin CU-07: Transferencia DMA Concluida"])
+    OrderQueue --> MoveArm["Mover cabezal a nextReq.cylinder y sumar |Delta| a totalSeekDistance"]
+    MoveArm --> QueryMem["Consultar IPC MEM_QUERY_REGION(pid) a MEMORY_SERVER"]
+    QueryMem --> ValidDMA{"¿Región RAM válida para el PID?"}
+    ValidDMA -- "No (EX-01: DMA_MEM_FAULT)" --> RaiseFault["Disparar IRQ_DMA_FAULT -> ISR notifica SEC_REPORT_DMA_FAULT"]
+    RaiseFault --> EndIO
+    ValidDMA -- "Sí" --> TransferCRC["DMAController transfiere bytes y valida/calcula checksum_crc32 en sectorTable"]
+    TransferCRC --> RaiseIRQ["Disparar IRQ_DMA_DONE hacia InterruptController"]
+    RaiseIRQ --> WakeupProc["ISR envía IPC_IO_WAKEUP a PROCESS_SERVER e IPC_IO_COMPLETED a IO_SERVER"]
+    WakeupProc --> EndIO
 ```
 
 ---
@@ -351,23 +372,26 @@ flowchart TD
 
 | Campo | Especificación |
 | :--- | :--- |
-| **ID / Nombre** | `CU-08`: Transmitir Paquetes entre Procesos mediante Sockets de Red Simulados (Buffers `TX`/`RX`) |
+| **ID / Nombre** | `CU-08`: Transmitir Paquetes entre Procesos mediante Sockets de Red Simulados (MTU, CRC-32 y Buffers `TX`/`RX`) |
 | **Actores** | Proceso Emisor, Proceso Receptor, `DeviceDriver` (`SimulatedSocket`). |
 | **Módulo** | Módulo 2.4 Administración de Entrada/Salida — Interfaces de Red Simuladas (`RF-23`). |
-| **Precondiciones** | Pares de sockets simulados (`SOCK-01 :8080 <-> SOCK-02 :9090`) inicializados con capacidad de buffer finita. |
-| **Postcondiciones** | El paquete transita desde el buffer de salida (`txBuffer`) del socket emisor hasta el buffer de entrada (`rxBuffer`) del socket receptor. |
-| **Flujo Principal** | 1. El usuario o proceso invoca `SYS_NET_SEND` indicando el socket origen y el `payload` del paquete.<br>2. `DeviceDriver.sendNetworkPacket()` verifica que `txBuffer.length < capacity` y encola el paquete con su cabecera (`id`, `fromPid`, `toPid`, `srcPort`, `dstPort`, `sizeBytes`, `tick`).<br>3. En el pulso de reloj o al invocar `SYS_NET_RECV`, `flushNetworkBuffers()` transfiere el paquete del `txBuffer` origen al `rxBuffer` del socket destino, cambiándolo a estado `DELIVERED_RX`. |
-| **Flujos Alternos / Excepciones** | **EX-01 (`ENOBUFS`):** Si el buffer de salida `txBuffer` alcanzó su capacidad máxima, la transmisión se rechaza con excepción de saturación de buffer. |
+| **Precondiciones** | Sockets inicializados o vinculados mediante `SYS_NET_BIND` en puertos válidos `[1, 65535]`. |
+| **Postcondiciones** | El mensaje se fragmenta según `mtuBytes`, transita de `txBuffer` a `rxBuffer`, verifica `crc32` y se reensambla al leerse con `SYS_NET_RECV`. |
+| **Flujo Principal** | 1. El emisor invoca `SYS_NET_SEND` indicando socket origen, puerto destino y `payload`.<br>2. `DeviceDriver` verifica que exista un socket escuchando en `destPort`, fragmenta el payload en trozos de tamaño `mtuBytes` con `checksum: crc32(chunk)` y los encola en `txBuffer`.<br>3. En el pulso de reloj (`flushNetworkBuffers()`), los fragmentos pasan del `txBuffer` origen al `rxBuffer` destino (`DELIVERED_RX`) y disparan `IRQ_NET_RX` / `IRQ_NET_TX_READY`.<br>4. Al invocar `SYS_NET_RECV`, `receivePacket()` verifica el `crc32` de cada fragmento y reensambla el mensaje original. |
+| **Flujos Alternos / Excepciones** | **EX-01 (`-ECONNREFUSED`):** Si ningún socket escucha en `destPort`, rechaza el envío con `-ECONNREFUSED`.<br>**EX-02 (`-EINVAL` / `ENOBUFS`):** Si el puerto está fuera de rango o `txBuffer` está saturado, rechaza la operación. |
 
 ```mermaid
 flowchart TD
-    Start(["Inicio CU-08: Solicitud SYS_NET_SEND en Socket Simulado"]) --> CheckCap{"¿txBuffer del socket origen tiene espacio (< capacity)?"}
-    CheckCap -- "No (EX-01)" --> ErrBuf["Lanzar excepción ENOBUFS (Buffer TX saturado)"]
-    ErrBuf --> EndNet(["Fin CU-08"])
-    CheckCap -- "Sí" --> EnqueueTX["Encapsular paquete con puertos origen/destino y encolar en txBuffer (IN_TX_BUFFER)"]
-    EnqueueTX --> TransferCycle["En ciclo de E/S (flushNetworkBuffers): desencolar de txBuffer y entregar en rxBuffer destino"]
-    TransferCycle --> MarkDelivered["Actualizar estado del paquete a DELIVERED_RX y reflejar en monitor de Sockets"]
-    MarkDelivered --> EndNet
+    Start(["Inicio CU-08: Solicitud SYS_NET_SEND en Socket Simulado"]) --> CheckPort{"¿Existe socket escuchando en destPort?"}
+    CheckPort -- "No (EX-01)" --> ErrConn["Rechazar con -ECONNREFUSED y registrar NET_ECONNREFUSED"]
+    ErrConn --> EndNet(["Fin CU-08"])
+    CheckPort -- "Sí" --> CheckCap{"¿txBuffer tiene capacidad para los fragmentos MTU?"}
+    CheckCap -- "No (EX-02)" --> ErrBuf["Lanzar excepción ENOBUFS (Buffer TX saturado)"]
+    ErrBuf --> EndNet
+    CheckCap -- "Sí" --> FragTX["Fragmentar por mtuBytes, calcular crc32 por fragmento y encolar en txBuffer"]
+    FragTX --> TransferCycle["flushNetworkBuffers(): mover fragmentos de txBuffer a rxBuffer y emitir IRQ_NET_RX"]
+    TransferCycle --> Reassemble["SYS_NET_RECV: validar crc32 y reensamblar payload completo"]
+    Reassemble --> EndNet
 ```
 
 ---
@@ -404,12 +428,12 @@ flowchart TD
 | Campo | Especificación |
 | :--- | :--- |
 | **ID / Nombre** | `CU-10`: Validar Matriz de Control de Acceso (ACL) en Llamada IPC y Registrar Auditoría de Seguridad |
-| **Actores** | Proceso / Usuario Emisor, `IPCBus`, `SecurityController`, `MemoryManager`. |
+| **Actores** | Proceso / Usuario Emisor, `IPCBus`, `SecurityController`, `MemoryManager`, `DeviceDriver`. |
 | **Módulo** | Módulo 2.5 Administración de Seguridad (`RF-26`, `RF-27`, `RF-28`, `RF-29`, `RF-30`). |
 | **Precondiciones** | Reglas de la Matriz ACL y límites de memoria inicializados. |
-| **Postcondiciones** | Toda operación no autorizada (violación `rwx`, acceso fuera de segmento de RAM o intento de escalamiento de privilegios) es bloqueada y registrada inmutablemente en `SecurityAuditLog`. |
-| **Flujo Principal** | 1. Ante cualquier `IPCMessage` en el bus, `SecurityController.validateIPCMessage(msg)` inspecciona el `role`, la acción solicitada y el recurso objetivo.<br>2. Verifica las políticas de procesos (`SYS_FORK` cuota de RAM, `SYS_KILL`), archivos (`rwx` sobre `/etc`, `/home`, `/pub` y `SYS_FORMAT_FS`) y hardware (`SET_DISK_CONFIG`).<br>3. Si se solicita acceso a una dirección de memoria (`SYS_MEM_ACCESS`), verifica que no invada el espacio del Kernel (`< 128 KB`) ni salga del rango `[baseAddress, limitAddress)` del proceso.<br>4. Si alguna regla falla, retorna `{ allowed: false, reason }`, sella una entrada inmutable en `SecurityAuditLog` y, en caso de violación de memoria, dispara la interrupción `TRAP_SIGSEGV`. |
-| **Flujos Alternos / Excepciones** | **EX-01 (`MEMORY_SEGMENTATION_FAULT`):** Dispara `TRAP_SIGSEGV` y termina el proceso infractor.<br>**EX-02 (`PRIVILEGE_ESCALATION_FAILED` / `ACL_RWX_VIOLATION`):** Bloquea la syscall en el bus IPC sin alterar el servidor destino. |
+| **Postcondiciones** | Toda operación no autorizada (violación `rwx`, acceso fuera de segmento, E/S directa como `GUEST`, falla DMA o escalamiento) es bloqueada y sellada en `SecurityAuditLog`. |
+| **Flujo Principal** | 1. Ante cualquier `IPCMessage` en el bus, `SecurityController.validateIPCMessage(msg)` inspecciona el `role`, `sender`, la acción y el recurso objetivo.<br>2. Verifica las políticas de procesos (`SYS_FORK`, `SYS_KILL`), archivos (`rwx` y `SYS_FORMAT_FS`), hardware (`SET_DISK_CONFIG`) y restricción de E/S directa (`GUEST` no puede ejecutar `EXEC_DISK_BATCH` ni `SYS_IO_DISK_REQ` fuera de `FS_SERVER`).<br>3. Ante `SYS_MEM_ACCESS`, verifica que no invada `< 128 KB` ni salga de `[baseAddress, limitAddress)`.<br>4. Si falla, retorna `{ allowed: false, reason }`, sella una entrada inmutable en `SecurityAuditLog` y, en violaciones de memoria, dispara `TRAP_SIGSEGV`. |
+| **Flujos Alternos / Excepciones** | **EX-01 (`MEMORY_SEGMENTATION_FAULT` / `DMA_MEMORY_VIOLATION`):** Dispara `TRAP_SIGSEGV` o procesa `SEC_REPORT_DMA_FAULT` en `SecurityController`.<br>**EX-02 (`PRIVILEGE_ESCALATION_FAILED` / `ACL_RWX_VIOLATION` / `ACL_IO_VIOLATION`):** Bloquea la syscall en el bus IPC sin alterar el servidor destino. |
 
 ```mermaid
 flowchart TD
@@ -419,8 +443,8 @@ flowchart TD
     LogSegv --> RaiseSegv["Emitir interrupción TRAP_SIGSEGV al Kernel para abortar el proceso"]
     RaiseSegv --> EndDenied(["Fin CU-10: Acceso Bloqueado y Auditado"])
     CheckBounds -- "Sí" --> AllowOp["Autorizar operación (verdict = ALLOW)"]
-    EvalDomain -- "Archivos / Procesos / Disco" --> CheckRoleACL{"¿La Matriz ACL autoriza al Rol (ROOT / STANDARD / GUEST) sobre el recurso?"}
-    CheckRoleACL -- "No (EX-02: Violación rwx o Escalamiento)" --> LogACL["Registrar ACL_RWX_VIOLATION o PRIVILEGE_ESCALATION_FAILED en SecurityAuditLog"]
+    EvalDomain -- "Archivos / Procesos / Disco / Red" --> CheckRoleACL{"¿La Matriz ACL autoriza al Rol (ROOT / STANDARD / GUEST)?"}
+    CheckRoleACL -- "No (EX-02: RWX / IO / Escalamiento)" --> LogACL["Registrar ACL_RWX_VIOLATION, ACL_IO_VIOLATION o PRIVILEGE_ESCALATION_FAILED"]
     LogACL --> RejectBus["Retornar allowed = false al IPCBus (Mensaje pasa a REJECTED)"]
     RejectBus --> EndDenied
     CheckRoleACL -- "Sí" --> AllowOp
@@ -431,7 +455,7 @@ flowchart TD
 
 ## IV. ARQUITECTURA ORIENTADA A OBJETOS Y DIAGRAMA DE CLASES UML
 
-El siguiente Diagrama de Clases UML unificado modela la totalidad del sistema e incluye explícitamente las 7 clases mandatorias exigidas en la Sección 3 de la Guía de Proyecto (`Kernel`, `PCB`, `MemoryManager`, `FileManager`, `DeviceDriver`, `SecurityController`, `IPCMessage`) junto con sus clases auxiliares de soporte.
+El Diagrama de Clases UML unifica las 7 clases centrales del proyecto (`Kernel`, `PCB`, `MemoryManager`, `FileManager`, `DeviceDriver`, `SecurityController`, `IPCMessage`) junto con sus estructuras de soporte y los métodos añadidos tras la integración (`cpuTimeline`, `verifyInvariants()`, `getProcessRegion()`, `fsck()`, `crc32`, `lbaToCHS()`/`chsToLBA()`).
 
 ```mermaid
 classDiagram
@@ -448,6 +472,7 @@ classDiagram
         +number totalContextSwitches
         +Object cpuRegisters
         +number activePid
+        +List~Object~ cpuTimeline
         +registerServer(endpointName: string, handlerFn: Function) void
         +setSecurityGuard(guardFn: Function) void
         +sendIPC(params: Object) IPCMessage
@@ -551,13 +576,18 @@ classDiagram
         +number kernelReservedKB
         +string scheme
         +string fitAlgorithm
+        +number lastFailedReqKB
         +List~MemoryPartition~ partitions
         +handleIPC(msg: IPCMessage) Object
+        +publishStatusReport() IPCMessage
         +reconfigureMemory(scheme: string, fitAlgorithm: string) Object
         +allocateMemory(pid: number, processName: string, sizeKB: number) Object
         +freeMemory(pid: number) Object
         +coalesceFreeBlocks() void
         +validateMemoryAccess(pid: number, targetAddressKB: number) Object
+        +getProcessRegion(pid: number) Object
+        +verifyInvariants() boolean
+        +getStatusReport() Object
         +calculateFragmentation() FragmentationReport
     }
 
@@ -587,6 +617,8 @@ classDiagram
         +writeFile(path: string, newContent: string, newPermissions: string) FSNode
         +renameNode(path: string, newName: string) FSNode
         +deleteNode(path: string) Object
+        +fsck(state: Object) List~string~
+        +restoreState(state: Object) Object
     }
 
     class DeviceDriver {
@@ -594,7 +626,8 @@ classDiagram
         +DiskGeometry geometry
         +string diskAlgorithm
         +number currentHeadCylinder
-        +List~Object~ pendingDiskQueue
+        +List~DiskRequest~ requestQueue
+        +Map~number, Object~ sectorTable
         +List~Object~ headHistory
         +number totalSeekDistance
         +DMAController dma
@@ -602,10 +635,13 @@ classDiagram
         +handleIPC(msg: IPCMessage) Object
         +updateDiskConfig(params: Object) Object
         +enqueueDiskRequest(params: Object) Object
-        +computeScheduleOrder() List~Object~
-        +executeFullScheduleSimulation() Object
+        +computeScheduleOrder() List~DiskRequest~
+        +computeSchedulePlan() Object
         +sendNetworkPacket(params: Object) Object
         +flushNetworkBuffers() List~SimulatedSocket~
+        +receivePacket(params: Object) Object
+        +exportState() Object
+        +restoreState(state: Object) boolean
     }
 
     class SecurityController {
@@ -646,20 +682,20 @@ classDiagram
 
 ## V. MAPA DE NAVEGACIÓN WEB (UX/UI)
 
-El prototipo web interactivo organiza la experiencia de usuario en una consola de mando unificada con barra superior de reloj maestro y selector de sesión, cinco (5) pestañas modulares especializadas, y un dock lateral/inferior para el **Monitor en Vivo del Bus IPC y Verificador de Consistencia**.
+La interfaz web (`index.html`, `styles/main.css` y `src/ui/AppController.js`) adopta un sistema visual **GNOME / Libadwaita Adwaita Dark** (`--bg-window: #1E1E1E`, `--bg-view: #242424`, `--bg-header: #2A2A2A`, `--bg-card: #303030`) con acentos pastel diferenciados por módulo (`--accent-primary: #78AEED`). `AppController` se registra en el endpoint `UI_MONITOR` para recibir `IPC_MEM_STATUS_REPORT` y renderizar el diagrama de Gantt (`#gantt-chart`) directamente desde `kernel.cpuTimeline`.
 
 ```mermaid
 flowchart TD
-    Entry(["Carga de Simulación Web (index.html)"]) --> Hydrate["PersistenceStore hidrata estado desde LocalStorage / IndexedDB"]
-    Hydrate --> Header["Barra Global del Minikernel:\n1. Reloj Maestro (Play / Pause / +1 Tick / Frecuencia ms / Overhead T_cs)\n2. Selector de Sesión Activa (ROOT / STANDARD / GUEST)\n3. Botón Auditoría Anti-Fallas de Kernel & Snapshot JSON"]
+    Entry(["Carga de Simulación Web (index.html - Adwaita Dark)"]) --> Hydrate["PersistenceStore hidrata desde LocalStorage + IndexedDB (sectores y fsck)"]
+    Hydrate --> Header["Headerbar Libadwaita del Minikernel:\n1. Reloj Maestro (Play / Pause / +1 Tick / Frecuencia ms / Overhead T_cs)\n2. Selector de Sesión Activa (ROOT / STANDARD / GUEST)\n3. Auditoría Anti-Fallas & Snapshot JSON"]
 
     Header --> NavTabs{"Navegación por los 5 Módulos del Minikernel"}
 
-    NavTabs --> Tab1["Módulo 2.1: Procesos, PCB y Banquero\n- Crear Proceso (Compilado/Interpretado)\n- Selector RR (Quantum), Prioridades, SJF/SRTF\n- Colas en vivo (Ready, CPU, Blocked, Terminated)\n- Inspector de Registros PCB (PC, SP, Acc, Base/Límite)\n- Matrices del Banquero (Allocation, Max, Need, Available)"]
-    NavTabs --> Tab2["Módulo 2.2: Memoria y Fragmentación\n- Selector Estática (Particiones Fijas) vs Dinámica (Variables)\n- Selector First-Fit, Best-Fit, Worst-Fit\n- Mapa Gráfico Proporcional de Bloques RAM\n- Medidores de Fragmentación Interna y Externa\n- Simulador de Acceso a Direcciones Base/Límite"]
-    NavTabs --> Tab3["Módulo 2.3: Sistema de Archivos (FAT / Inodos)\n- Formateador de Volumen (FAT vs Inodos, Bloque 512B/1KB/4KB)\n- Explorador Jerárquico (/, /bin, /etc, /home, /pub)\n- Operaciones CRUD (Crear, Leer, Escribir, Renombrar, Eliminar)\n- Tabla Visual de Bloques FAT e Inodos"]
-    NavTabs --> Tab4["Módulo 2.4: Entrada/Salida, Disco, DMA y Red\n- Geometría de Disco (Cilindros, Pistas, Sectores, RPM)\n- Algoritmo de Brazo (FCFS, SSTF, SCAN, C-SCAN)\n- Lienzo Gráfico del Recorrido del Cabezal y Distancia Seek\n- Estado del Canal DMA e Interrupciones IRQ_DMA_DONE\n- Simulador de Sockets de Red (Buffers TX / RX)"]
-    NavTabs --> Tab5["Módulo 2.5: Seguridad, Matriz ACL y Auditoría\n- Autenticación de Perfiles (root, std_user, guest)\n- Tabla de Matriz de Control de Acceso (ACL)\n- Pruebas de Intrusión (Violación RAM, Escalamiento, Permiso rwx)\n- Terminal CLI Interactiva y Bitácora Inmutable SecurityAuditLog"]
+    NavTabs --> Tab1["Módulo 2.1: Procesos, PCB y Banquero\n- Crear Proceso (Compilado/Interpretado)\n- Selector RR (Quantum), Prioridades, SJF/SRTF\n- Colas en vivo + Diagrama de Gantt (cpuTimeline)\n- Inspector de Registros PCB (PC, SP, Acc, Base/Límite)\n- Matrices del Banquero (Allocation, Max, Need, Available)"]
+    NavTabs --> Tab2["Módulo 2.2: Memoria y Fragmentación\n- Selector Estática (Fijas) vs Dinámica (Variables)\n- Selector First-Fit, Best-Fit, Worst-Fit\n- Mapa Gráfico de Bloques RAM vía IPC_MEM_STATUS_REPORT\n- Medidores de Fragmentación Interna, Externa y Alerta Crítica\n- Simulador de Acceso Base/Límite"]
+    NavTabs --> Tab3["Módulo 2.3: Sistema de Archivos (FAT / Inodos)\n- Formateador (FAT vs Inodos, Bloque 512B/1KB/4KB)\n- Explorador Jerárquico (/, /bin, /etc, /home, /pub)\n- Operaciones CRUD + validación fsck()\n- Tabla Visual de Bloques FAT e Inodos"]
+    NavTabs --> Tab4["Módulo 2.4: Entrada/Salida, Disco, DMA y Red\n- Geometría LBA/CHS (Cilindros, Pistas, Sectores, RPM)\n- Algoritmo de Brazo (FCFS, SSTF, SCAN, C-SCAN) + Comparativa\n- Lienzo del Recorrido del Cabezal y Distancia Seek\n- Canal DMA con CRC-32 e IRQ_DMA_DONE / IRQ_DMA_FAULT\n- Sockets TX/RX con fragmentación MTU"]
+    NavTabs --> Tab5["Módulo 2.5: Seguridad, Matriz ACL y Auditoría\n- Autenticación de Perfiles (root, std_user, guest)\n- Tabla de Matriz de Control de Acceso (ACL)\n- Pruebas de Intrusión (RAM, Escalamiento, rwx, E/S directa)\n- Terminal CLI Interactiva y Bitácora Inmutable SecurityAuditLog"]
 
     Tab1 & Tab2 & Tab3 & Tab4 & Tab5 --> LiveIPC["Monitor Permanente del Bus IPC y Cola de Interrupciones (Tiempo Real)"]
 ```
@@ -668,7 +704,7 @@ flowchart TD
 
 ## VI. MODELO DEL ESQUEMA RELACIONAL Y PERSISTENCIA (`LocalStorage` / `IndexedDB`)
 
-La persistencia del estado de la simulación se estructura bajo el siguiente modelo Entidad-Relación implementado en `PersistenceStore` (`LocalStorage` + almacén transaccional `IndexedDB`):
+La persistencia separa los metadatos ligeros (`LocalStorage`, incluyendo `DISK_CONFIGS`) de los registros volumétricos como `DISK_SECTORS` (`IndexedDB`), preservando los `checksum_crc32` de cada sector escrito por DMA:
 
 ```mermaid
 erDiagram
@@ -680,6 +716,7 @@ erDiagram
     FS_NODES ||--o{ FAT_BLOCKS : "encadena_clusters"
     FS_NODES ||--o| INODE_TABLE : "indexa_bloques"
     DISK_CONFIG ||--o{ DISK_REQUESTS : "planifica_cabezal"
+    DISK_CONFIG ||--o{ DISK_SECTORS : "almacena_crc32"
 
     USERS {
         string userId PK
@@ -759,6 +796,15 @@ erDiagram
         int currentHeadCylinder
     }
 
+    DISK_SECTORS {
+        int lba PK
+        int cylinder
+        int track
+        int sector
+        string checksum_crc32
+        string raw_data_bytes
+    }
+
     SECURITY_AUDIT_LOGS {
         int seq PK
         int tick
@@ -776,9 +822,9 @@ erDiagram
 
 ---
 
-## VII. VERIFICACIÓN DE CONSISTENCIA ("ANTI-FALLAS DE KERNEL")
+## VII. VERIFICACIÓN DE CONSISTENCIA Y RESULTADOS DE PRUEBA
 
-En cumplimiento de la Sección 4 de la Guía de Proyecto, la siguiente tabla certifica la coherencia cruzada entre la especificación documental, el modelo UML y los archivos de código fuente implementados:
+La Tabla II enlaza cada módulo con su archivo fuente y los casos verificados por la batería `tests/verify_minikernel.js`, cuya ejecución tras la última integración reportó `ALL TESTS PASSED: { ipcMessagesDispatched: 74, auditLogCount: 4, verifiedDomIds: 100 }`.
 
 | Módulo / Artefacto | Clase UML Nominal | Archivo Fuente Implementado | Casos de Uso Cubiertos | Requerimientos Verificados |
 | :--- | :--- | :--- | :--- | :--- |
@@ -790,15 +836,39 @@ En cumplimiento de la Sección 4 de la Guía de Proyecto, la siguiente tabla cer
 | **Módulo 2.4 E/S y Red** | `DeviceDriver`, `DiskGeometry`, `DMAController`, `SimulatedSocket` | `src/servers/DeviceDriver.js` | `CU-07`, `CU-08` | `RF-20` a `RF-23`, `RNF-08` |
 | **Módulo 2.5 Seguridad** | `SecurityController`, `UserAccount`, `SecurityAuditLog` | `src/servers/SecurityController.js` | `CU-09`, `CU-10` | `RF-25` a `RF-30`, `RNF-10`, `RNF-11` |
 | **Persistencia Local** | `PersistenceStore` | `src/persistence/PersistenceStore.js` | `CU-06`, `CU-09`, `CU-10` | `RF-24`, `RNF-09` |
-| **Integración Web & QA** | `AppController` | `src/ui/AppController.js`, `index.html` | `CU-01` a `CU-10` | `RNF-03`, `RNF-12` |
+| **Integración Web & QA** | `AppController` | `src/ui/AppController.js`, `index.html`, `styles/main.css` | `CU-01` a `CU-10` | `RNF-03`, `RNF-12` |
 
 ---
 
-## VIII. CONCLUSIONES
+## VIII. CONGRUENCIA Y ANÁLISIS DE DIFERENCIAS FRENTE A LA PRIMERA ENTREGA
 
-1. La adopción estricta del paradigma **Microkernel / Minikernel** permitió desacoplar por completo el mecanismo de bajo nivel (`Kernel`, `SystemClock`, `InterruptController`, `IPCBus`) de los cinco servidores de política en espacio de usuario (`ProcessManager`, `MemoryManager`, `FileManager`, `DeviceDriver`, `SecurityController`), garantizando que cualquier fallo en un módulo sea contenido y auditado sin comprometer la integridad del núcleo.
-2. La simulación explícita del **Cambio de Contexto ($T_{cs}$)** y la concurrencia entre la ejecución de procesos en CPU y las transferencias autónomas por canal **DMA** permiten evidenciar experimentalmente el impacto del *overhead* de conmutación y la ventaja de las arquitecturas dirigidas por interrupciones frente a la espera activa (*busy waiting*).
-3. El mecanismo de **Mediación Completa (ACL)** integrado en el bus IPC junto con el encadenamiento de hashes en `SecurityAuditLog` asegura que ningún proceso o perfil no autorizado (`GUEST` / `STANDARD`) pueda vulnerar las fronteras de memoria (`Base + Límite` y Espacio del Kernel) ni los permisos `rwx` del sistema de archivos jerárquico.
+El proyecto partió de la línea base formulada en el documento de avance inicial (`docs/PRIMERA_ENTREGA_SO (1).pdf`) y en el modelo entidad-relación (`ModeloER/minikernel_esquema.dbml`). Si bien la arquitectura mandatoria de microkernel con cinco servidores desacoplados se mantuvo intacta entre la Primera Entrega y el repositorio final (`src/`), la implementación en JavaScript ES6 y la verificación cruzada exigida por la guía introdujeron ajustes concretos en granularidad de requerimientos, nomenclatura de clases, capacidades de bajo nivel y estrategia de persistencia. La Tabla III resume estas diferencias.
+
+| Dimensión | Primera Entrega (`PRIMERA_ENTREGA_SO`) y `ModeloER` | Repositorio Final (`src/`, `tests/`, `index.html`) | Justificación Técnica del Cambio |
+| :--- | :--- | :--- | :--- |
+| **Catálogo de Requerimientos y Casos de Uso** | `41 RF` (`RF-01` a `RF-41`), `14 RNF` (`RNF-01` a `RNF-14`) y `12 CU` (`CU-01` a `CU-12`). | `30 RF` (`RF-01` a `RF-30`), `12 RNF` (`RNF-01` a `RNF-12`) y `10 CU` (`CU-01` a `CU-10`). | Consolidación de operaciones atómicas (por ejemplo, agrupar crear, leer, renombrar y eliminar nodos de `RF-23`..`RF-26` en `RF-19`, y unificar `RF-05`..`RF-07` de planificación CPU en `RF-09`) para mantener trazabilidad 1:1 con `tests/verify_minikernel.js` sin perder cobertura funcional. |
+| **Nomenclatura y Descomposición de Clases** | Servidores nombrados `ProcessServer`, `MemoryServer`, `FileServer` e `IOServer`; `Kernel` con `Scheduler` acoplado; `User` y `AuditEvent`. | `Kernel`, `SystemClock`, `InterruptController`, `IPCBus`, `IPCMessage`, `ProcessManager`, `MemoryManager`, `FileManager`, `DeviceDriver`, `SecurityController`, `UserAccount`, `SecurityAuditLog`, `PersistenceStore` y `AppController`. | Separación explícita entre los nombres de endpoints en el bus (`PROCESS_SERVER`, `MEMORY_SERVER`, `FS_SERVER`, `IO_SERVER`, `SECURITY_SERVER`, `UI_MONITOR`) y las clases ES6 que implementan cada servidor, ajustándose a las clases obligatorias exigidas en la Sección 3 de la guía (`Kernel`, `PCB`, `MemoryManager`, `FileManager`, `DeviceDriver`, `SecurityController`, `IPCMessage`). |
+| **Núcleo y Planificación** | `Scheduler` modelado dentro del diagrama cercano a `Kernel`; métricas básicas de CPU y overhead de cambio de contexto. | Política algorítmica encapsulada en `ProcessManager`; `Kernel` conserva solo `SystemClock`, `InterruptController`, `IPCBus`, contador $T_{cs} \in [0, 10]$ y `cpuTimeline` (ventana de 400 ticks). | En la Primera Entrega la ubicación de `Scheduler` dejaba ambigua la frontera entre mecanismo y política. Trasladar la selección del siguiente `PID` a `ProcessManager` y limitar `Kernel` al cambio de contexto y trazado Gantt elimina el acoplamiento del núcleo. |
+| **Memoria y Protección DMA** | Esquemas estático y dinámico (`First/Best/Worst-Fit`) con cálculo de fragmentación interna y externa. | Añade bloqueo `ERR_SCHEME_CHANGE_BLOCKED` con procesos activos, invariantes en tiempo de ejecución (`MemoryManager.verifyInvariants()`), consulta `MEM_QUERY_REGION` para DMA y reporte `IPC_MEM_STATUS_REPORT` hacia `UI_MONITOR`. | En el avance inicial no se contemplaba la verificación de fronteras físicas durante transferencias DMA. Sin `MEM_QUERY_REGION`, `DeviceDriver` habría tenido que leer las particiones de `MemoryManager` por referencia directa, violando `RNF-01`. |
+| **Archivos, Disco y Red** | Árbol `FSNode`, formato `FAT`/Inodos, geometría básica, `FCFS/SSTF/SCAN/C-SCAN`, DMA y buffers simples de socket. | Añade conversión biyectiva `lbaToCHS()`/`chsToLBA()`, checksum `crc32` por sector y fragmento de red, validación `fsck()` en `FileManager`, fragmentación por `mtuBytes` y errores `-EINVAL` / `-ECONNREFUSED`. | Al integrar las ramas `sofia` y `main` (commit `4217697`), se requería garantizar integridad de bloques entre `FileManager` y `DeviceDriver` mediante el contrato `logicalBlock`/`blockSizeBytes`/`byteCount`/`data`, evitando escrituras corruptas tras cambios de geometría o importación de snapshots. |
+| **Seguridad y Autenticación** | Entidad `User` con `passwordHash`, `salt`, `intentosFallidos`, `bloqueadoHasta` y método `lockUser()`. | `UserAccount` en `SecurityController.js` valida credenciales en memoria con `uid`, `homeDir` y `memoryQuotaKB`; `SecurityAuditLog` usa `Object.freeze()` y hash FNV-1a encadenado (`prevHash` $\rightarrow$ `hash`). | Se priorizó la mediación pre-despacho en `IPCBus` (*Reference Monitor*), el control de cuotas de RAM y la inmutabilidad forense de la bitácora sobre el bloqueo temporal por intentos fallidos, dado que la aplicación opera localmente en el navegador sin servidor de autenticación externo. |
+| **Persistencia y Escenarios** | Tablas relacionales SQLite (`ModeloER/minikernel_esquema.dbml`), incluyendo `Scenario`, `ScenarioProcess`, `SimulationConfig`, `sesion` y `mensaje_ipc`. | Persistencia híbrida en `PersistenceStore.js`: `LocalStorage` (estado ligero y `minikernel_disk_config`) e `IndexedDB` (`UDMinikernelDB_2026` v2 para `snapshots`, `disk_configs`, `disk_sectors` y `system_logs`). | Ejecutar SQLite completo en cliente añadía complejidad innecesaria sin backend. Por lo tanto, el modelo relacional se conserva como especificación conceptual en `ModeloER/`, mientras `PersistenceStore` materializa la persistencia real en almacenamiento nativo del navegador; los escenarios predefinidos de `Scenario` no se persisten como tabla aparte, sino que se cargan desde el controlador de UI y pruebas. |
+
+### A. Trazabilidad Consolidada desde la Primera Entrega
+
+La consolidación de 41 a 30 requerimientos funcionales y de 12 a 10 casos de uso no suprimió capacidades especificadas en la Primera Entrega, salvo el bloqueo temporal de cuenta (`lockUser()`) y las tablas de escenarios predefinidos en SQLite. En particular:
+
+1. **Núcleo y Despacho (`RF-01` a `RF-03` y `RF-41` de Entrega 1):** Quedaron cubiertos en `RF-01` a `RF-06` y `CU-01`/`CU-02` del informe final, ampliados con la mediación ACL pre-despacho en `IPCBus` y la vectorización priorizada de interrupciones en `InterruptController`.
+2. **Procesos y Concurrencia (`RF-04` a `RF-14` de Entrega 1):** Se mapearon hacia `RF-07` a `RF-13` y `CU-03`/`CU-04` (creación de `PCB`, algoritmos `RR`, `PRIORITY_PREEMPTIVE` y `SRTF`, semáforos `WAIT`/`SIGNAL`, Algoritmo del Banquero y métricas de cambio de contexto $T_{cs}$).
+3. **Memoria, Archivos, E/S y Seguridad (`RF-15` a `RF-40` de Entrega 1):** Convergieron en `RF-14` a `RF-30` y `CU-05` a `CU-10`, incorporando además las verificaciones de integridad (`verifyInvariants()`, `fsck()`, `crc32`, `DMA_MEM_FAULT`) exigidas al pasar del diseño conceptual en papel a código ejecutable.
+
+---
+
+## IX. CONCLUSIONES Y COMPROMISOS DE DISEÑO
+
+1. El aislamiento por `IPCBus` sobrevivió a una fusión real de ramas con cambios profundos en tres subsistemas (`FileManager`, `DeviceDriver` y `MemoryManager`) sin introducir dependencias directas entre servidores. El costo de esa disciplina es un mayor volumen de contratos explícitos (`MEM_QUERY_REGION`, `IPC_MEM_STATUS_REPORT`, `logicalBlock`/`blockSizeBytes`), pero cualquier violación queda trazada en el bus en lugar de ocultarse detrás de llamadas entre clases.
+2. Algunas restricciones de seguridad y consistencia tuvieron que resolverse bloqueando transiciones antes que ocultándolas: `MemoryManager` rechaza cambiar de esquema con `ERR_SCHEME_CHANGE_BLOCKED` mientras haya procesos activos, `DeviceDriver` descarta `sectorTable` cuando cambia la geometría física del disco y `FileManager` impide montar un snapshot si `fsck()` reporta corrupción.
+3. Persisten compromisos propios de una simulación web en JavaScript de un solo hilo y de la transición desde la Primera Entrega: `Kernel.sendIPC()` es sincrónico dentro del ciclo de reloj, `UserAccount` no implementa bloqueo temporal por intentos fallidos (`lockUser()`), y la persistencia de sectores pesados depende de transacciones asíncronas en `IndexedDB` (`PersistenceStore`) en lugar de un motor relacional SQLite en cliente.
 
 ---
 
